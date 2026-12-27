@@ -2039,8 +2039,8 @@ function renderOrders(){
 function renderFavs(){
   const s=cSession();const favs=s?.favorites||[];
   return`<div class="section">
-    <h2 style="font-size:18px;font-weight:900;color:var(--strong);margin:0 0 14px;">Favorites</h2>
-    ${!favs.length?`<div class="empty-state">${I.heart}<br><br>No favorites saved yet.</div>`:''}
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;"><button class="x-btn" aria-label="Back to profile" onclick="st.cTab='profile';render()">${I.back}</button><h2 style="font-size:18px;font-weight:900;color:var(--strong);margin:0;">Saved</h2></div>
+    ${!favs.length?`<div class="empty-state">${I.heart}<br><br>Nothing saved yet.</div>`:''}
     ${favs.map(fav=>{const b=getBiz(fav.id);if(!b)return'';return`<div class="biz-row" onclick="st.cBizId='${fav.id}';render()"><div class="thumb">${thumbImgHtml(b)}</div><div class="info"><h4>${esc(fav.name)}</h4><p class="sub">${esc(b.category)}</p></div>${I.chevron}</div>`;}).join('')}
   </div>`;
 }
@@ -2054,7 +2054,7 @@ function renderCustProfile(){
     </div>
     <div class="grid2" style="margin-bottom:16px;">
       <button class="stat-card" onclick="st.cTab='orders';render()"><span class="lbl">My Orders</span><span class="val" style="color:var(--accent);">${db.reservations.filter(r=>r.customerEmail===p.email).length+db.bookings.filter(b=>b.customerEmail===p.email).length}</span></button>
-      <button class="stat-card" onclick="st.cTab='favorites';render()"><span class="lbl">Favorites</span><span class="val">${s.favorites.length}</span></button>
+      <button class="stat-card" onclick="st.cTab='favorites';render()"><span class="lbl">${I.heart} Saved</span><span class="val">${s.favorites.length}</span></button>
     </div>
     <div class="panel">
       <div class="panel-title">Personal Info</div>
@@ -2443,8 +2443,7 @@ function renderBottomNav(){
       <button class="nav-btn ${st.cTab==='search'?'active':''}" onclick="st.cBizId=null;st.cTab='search';render()">${I.search}<span>Search</span></button>
       <button class="nav-btn ${st.cTab==='cart'?'active':''}" style="position:relative;" onclick="st.cBizId=null;st.cTab='cart';render()">${I.tag}${cartCount>0?`<span class="nav-badge">${cartCount}</span>`:''}<span>Cart</span></button>
       <button class="nav-btn ${st.cTab==='orders'?'active':''}" onclick="st.cBizId=null;st.cTab='orders';render()">${I.checkC}<span>Orders</span></button>
-      <button class="nav-btn ${st.cTab==='favorites'?'active':''}" onclick="st.cBizId=null;st.cTab='favorites';render()">${I.heart}<span>Saved</span></button>
-      <button class="nav-btn ${st.cTab==='profile'?'active':''}" onclick="st.cBizId=null;st.cTab='profile';render()">${I.shield}<span>Profile</span></button>
+      <button class="nav-btn ${['profile','favorites'].includes(st.cTab)?'active':''}" onclick="st.cBizId=null;st.cTab='profile';render()">${I.shield}<span>Profile</span></button>
     </div>`;
   }
   if(st.view==='owner'){
