@@ -85,15 +85,15 @@ try{applyTheme(JSON.parse(localStorage.getItem('sorted.theme'))||'dark');}catch(
   .biz-row .info{flex:1;min-width:0;}
   .biz-row h4{font-size:12px;font-weight:700;margin:0;color:var(--strong);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .biz-row .sub{font-size:10px;color:var(--muted2);margin:2px 0 0;}
-  .biz-tile{position:relative;height:150px;border-radius:16px;overflow:hidden;margin-bottom:12px;cursor:pointer;background:#27272a;border:1px solid var(--border);}
-  .biz-tile .tile-bg{position:absolute;inset:0;width:100%;height:100%;}
-  .biz-tile .tile-bg img{width:100%;height:100%;object-fit:cover;}
-  .biz-tile .tile-gradient{position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,0.92) 0%,rgba(0,0,0,0.55) 38%,rgba(0,0,0,0.05) 70%,transparent 100%);}
+  .biz-tile{position:relative;border-radius:16px;overflow:hidden;margin-bottom:12px;cursor:pointer;background:var(--card);border:1px solid var(--border);}
+  .biz-tile .tile-bg{width:100%;background:var(--chip);}
+  .biz-tile .tile-bg img{width:100%!important;height:auto!important;max-height:240px;object-fit:contain!important;display:block;}
+  .biz-tile .tile-bg div{min-height:130px;}
   .biz-tile .tile-top{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:flex-start;}
-  .biz-tile .tile-content{position:absolute;left:0;right:0;bottom:0;padding:12px;display:flex;justify-content:space-between;align-items:flex-end;gap:8px;}
-  .biz-tile h4{font-size:15px;font-weight:900;margin:0 0 3px;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,0.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-  .biz-tile .sub{font-size:10.5px;color:#e4e4e7;margin:0;font-weight:600;text-shadow:0 1px 3px rgba(0,0,0,0.6);}
-  .biz-tile .rate-pill{background:rgba(0,0,0,0.55);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,0.15);border-radius:9px;padding:6px 9px;display:flex;align-items:center;gap:3px;font-size:12px;font-weight:800;color:#fff;flex-shrink:0;}
+  .biz-tile .tile-content{padding:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;}
+  .biz-tile h4{font-size:15px;font-weight:900;margin:0 0 3px;color:var(--strong);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .biz-tile .sub{font-size:10.5px;color:var(--muted);margin:0;font-weight:600;}
+  .biz-tile .rate-pill{background:var(--chip);border:1px solid var(--line);border-radius:9px;padding:6px 9px;display:flex;align-items:center;gap:3px;font-size:12px;font-weight:800;color:var(--strong);flex-shrink:0;}
   .status-open{color:var(--accent);font-size:9px;font-weight:700;}
   .star-rate{display:flex;align-items:center;gap:2px;font-size:12px;font-weight:800;color:var(--strong);background:var(--chip);border:1px solid var(--line);border-radius:8px;padding:5px 7px;}
   .profile-cover{position:relative;height:192px;background:#18181b;}
@@ -1676,7 +1676,6 @@ function renderProductsBrowse(){
     </div>
     ${list.length?list.map(b=>`<div class="biz-tile" onclick="st.cBizId='${b.id}';render()">
       <div class="tile-bg">${coverImgHtml(b)}</div>
-      <div class="tile-gradient"></div>
       ${b.deliveryEnabled?`<div class="tile-top"><span style="background:rgba(59,130,246,0.85);backdrop-filter:blur(4px);color:#fff;font-size:9px;font-weight:700;padding:3px 8px;border-radius:6px;">Delivery</span></div>`:''}
       <div class="tile-content">
         <div style="min-width:0;"><h4>${esc(b.name)}</h4><p class="sub">${esc(b.hours)}</p></div>
@@ -1704,7 +1703,6 @@ function renderServicesBrowse(){
     </div>
     ${list.length?list.map(b=>`<div class="biz-tile" onclick="st.cBizId='${b.id}';render()">
       <div class="tile-bg">${coverImgHtml(b)}</div>
-      <div class="tile-gradient"></div>
       <div class="tile-top"><span style="background:rgba(0,0,0,0.55);backdrop-filter:blur(4px);color:var(--green);font-size:9px;font-weight:800;padding:3px 8px;border-radius:6px;">${b.items.length?'From ₹'+Math.min(...b.items.map(i=>i.price)):'No services yet'}</span></div>
       <div class="tile-content">
         <div style="min-width:0;"><h4>${esc(b.name)}</h4><p class="sub">${esc([b.locality,b.district].filter(Boolean).join(', ')||b.address)}</p></div>
