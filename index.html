@@ -16,32 +16,43 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="SORTED">
+<script>
+function applyTheme(t){
+  document.documentElement.dataset.theme=t;
+  document.querySelector('meta[name="theme-color"]').content=t==='light'?'#ffffff':'#0B0C0F';
+  document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]').content=t==='light'?'default':'black-translucent';
+}
+try{applyTheme(JSON.parse(localStorage.getItem('sorted.theme'))||'dark');}catch(e){}
+</script>
 <style>
   :root{
     --green:#1CE783;--green-dim:rgba(28,231,131,0.1);--green-dim2:rgba(28,231,131,0.18);
     --bg:#0B0C0F;--card:#18181b;--card2:#1f1f23;--border:#27272a;--text:#f4f4f5;--muted:#a1a1aa;--muted2:#71717a;
+    --strong:#fff;--soft:#d4d4d8;--chip:#27272a;--line:#3f3f46;--page:#000;--accent:#1CE783;
+    --blue:#60a5fa;--amber:#fbbf24;--rose:#fb7185;--indigo:#818cf8;
+    --tint:39,39,42;--tint2:24,24,27;--topbar:rgba(11,12,15,0.97);
   }
   *{box-sizing:border-box;}
-  body{margin:0;background:#000;color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;}
-  #app{max-width:420px;margin:0 auto;background:var(--bg);min-height:100vh;position:relative;border-left:1px solid #27272a;border-right:1px solid #27272a;overflow-x:hidden;}
+  body{margin:0;background:var(--page);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;}
+  #app{max-width:420px;margin:0 auto;background:var(--bg);min-height:100vh;position:relative;border-left:1px solid var(--chip);border-right:1px solid var(--chip);overflow-x:hidden;}
   .hide{display:none!important;}
   button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit;}
   input,select,textarea{font-family:inherit;}
   ::-webkit-scrollbar{width:0;height:0;}
-  .topbar{position:sticky;top:0;z-index:40;background:rgba(11,12,15,0.97);backdrop-filter:blur(6px);border-bottom:1px solid var(--border);}
+  .topbar{position:sticky;top:0;z-index:40;background:var(--topbar);backdrop-filter:blur(6px);border-bottom:1px solid var(--border);}
   .topbar-row{padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px;}
   .logo{font-weight:900;font-size:20px;letter-spacing:-0.5px;display:flex;align-items:center;flex-shrink:0;}
-  .logo span.g{color:var(--green);}
-  .badge-hyper{background:#27272a;color:#d4d4d8;font-size:9px;font-weight:700;padding:2px 6px;border-radius:5px;text-transform:uppercase;letter-spacing:.05em;margin-left:6px;}
-  .loc-btn{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:600;color:#d4d4d8;background:rgba(39,39,42,0.8);padding:6px 10px;border-radius:999px;max-width:130px;min-width:0;}
+  .logo span.g{color:var(--accent);}
+  .badge-hyper{background:var(--chip);color:var(--soft);font-size:9px;font-weight:700;padding:2px 6px;border-radius:5px;text-transform:uppercase;letter-spacing:.05em;margin-left:6px;}
+  .loc-btn{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:600;color:var(--soft);background:rgba(var(--tint),0.8);padding:6px 10px;border-radius:999px;max-width:130px;min-width:0;}
   .loc-btn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-  .bell-btn{position:relative;padding:6px;border-radius:999px;background:rgba(39,39,42,0.8);flex-shrink:0;}
+  .bell-btn{position:relative;padding:6px;border-radius:999px;background:rgba(var(--tint),0.8);flex-shrink:0;}
   .bell-dot{position:absolute;top:-2px;right:-2px;width:15px;height:15px;background:var(--green);color:#000;font-size:9px;font-weight:800;border-radius:999px;display:flex;align-items:center;justify-content:center;}
   .content{padding-bottom:90px;min-height:60vh;}
   .section{padding:16px;}
   .section+.section{padding-top:0;}
   .search-wrap{position:relative;margin:12px 16px;}
-  .search-wrap input{width:100%;background:#18181b;border:1px solid var(--border);border-radius:12px;padding:12px 14px 12px 36px;font-size:12px;color:#fff;}
+  .search-wrap input{width:100%;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px 14px 12px 36px;font-size:12px;color:var(--strong);}
   .search-wrap input::placeholder{color:var(--muted2);}
   .search-icon{position:absolute;left:12px;top:13px;color:var(--muted2);}
   .hero{border-radius:16px;padding:20px;color:#000;background:linear-gradient(120deg,var(--green),#0FCE74);position:relative;overflow:hidden;}
@@ -52,27 +63,27 @@
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
   .cat-card{background:var(--card);border:2px solid var(--green-dim);border-radius:16px;padding:16px;text-align:left;transition:.15s;}
   .cat-card:active{transform:scale(0.98);}
-  .cat-card .icon{background:var(--green-dim2);color:var(--green);width:fit-content;padding:10px;border-radius:12px;margin-bottom:30px;}
-  .cat-card .ov{font-size:10px;font-weight:700;color:var(--green);text-transform:uppercase;letter-spacing:.06em;display:block;}
-  .cat-card h4{font-size:15px;font-weight:900;margin:2px 0;color:#fff;}
+  .cat-card .icon{background:var(--green-dim2);color:var(--accent);width:fit-content;padding:10px;border-radius:12px;margin-bottom:30px;}
+  .cat-card .ov{font-size:10px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.06em;display:block;}
+  .cat-card h4{font-size:15px;font-weight:900;margin:2px 0;color:var(--strong);}
   .cat-card p{font-size:10px;color:var(--muted2);margin:0;}
   .biz-feature{position:relative;background:var(--card);border:1px solid var(--border);border-radius:16px;overflow:hidden;margin-bottom:12px;cursor:pointer;}
-  .biz-feature .cover{height:112px;position:relative;overflow:hidden;background:#27272a;}
+  .biz-feature .cover{height:112px;position:relative;overflow:hidden;background:var(--chip);}
   .biz-feature .cover img{width:100%;height:100%;object-fit:cover;}
   .feat-tag{position:absolute;top:8px;left:8px;background:var(--green);color:#000;font-size:9px;font-weight:800;padding:4px 8px;border-radius:6px;display:flex;align-items:center;gap:4px;}
   .feat-meta{position:absolute;bottom:8px;right:8px;background:rgba(0,0,0,0.8);backdrop-filter:blur(4px);color:#fff;font-size:10px;font-weight:700;padding:4px 8px;border-radius:6px;}
   .biz-feature .body{padding:14px;display:flex;justify-content:space-between;gap:10px;align-items:flex-start;}
-  .biz-feature h4{font-size:13px;font-weight:800;margin:0 0 4px;color:#fff;}
+  .biz-feature h4{font-size:13px;font-weight:800;margin:0 0 4px;color:var(--strong);}
   .biz-feature p{font-size:11px;color:var(--muted);margin:0;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-  .cat-pill{font-size:9px;font-weight:700;padding:2px 6px;border-radius:5px;border:1px solid rgba(28,231,131,0.2);background:var(--green-dim);color:var(--green);text-transform:uppercase;}
-  .rate-box{background:#27272a;border:1px solid #3f3f46;border-radius:8px;padding:4px 6px;text-align:center;min-width:42px;flex-shrink:0;}
-  .rate-box .num{font-size:12px;font-weight:800;color:#fff;display:flex;align-items:center;justify-content:center;gap:2px;}
+  .cat-pill{font-size:9px;font-weight:700;padding:2px 6px;border-radius:5px;border:1px solid rgba(28,231,131,0.2);background:var(--green-dim);color:var(--accent);text-transform:uppercase;}
+  .rate-box{background:var(--chip);border:1px solid var(--line);border-radius:8px;padding:4px 6px;text-align:center;min-width:42px;flex-shrink:0;}
+  .rate-box .num{font-size:12px;font-weight:800;color:var(--strong);display:flex;align-items:center;justify-content:center;gap:2px;}
   .rate-box .cnt{font-size:8px;color:var(--muted2);font-weight:600;}
   .biz-row{display:flex;align-items:center;gap:12px;padding:12px;background:var(--card);border:1px solid var(--border);border-radius:12px;margin-bottom:10px;cursor:pointer;}
-  .biz-row .thumb{width:48px;height:48px;border-radius:10px;overflow:hidden;background:#27272a;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:22px;}
+  .biz-row .thumb{width:48px;height:48px;border-radius:10px;overflow:hidden;background:var(--chip);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:22px;}
   .biz-row .thumb img{width:100%;height:100%;object-fit:cover;}
   .biz-row .info{flex:1;min-width:0;}
-  .biz-row h4{font-size:12px;font-weight:700;margin:0;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .biz-row h4{font-size:12px;font-weight:700;margin:0;color:var(--strong);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .biz-row .sub{font-size:10px;color:var(--muted2);margin:2px 0 0;}
   .biz-tile{position:relative;height:150px;border-radius:16px;overflow:hidden;margin-bottom:12px;cursor:pointer;background:#27272a;border:1px solid var(--border);}
   .biz-tile .tile-bg{position:absolute;inset:0;width:100%;height:100%;}
@@ -83,8 +94,8 @@
   .biz-tile h4{font-size:15px;font-weight:900;margin:0 0 3px;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,0.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .biz-tile .sub{font-size:10.5px;color:#e4e4e7;margin:0;font-weight:600;text-shadow:0 1px 3px rgba(0,0,0,0.6);}
   .biz-tile .rate-pill{background:rgba(0,0,0,0.55);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,0.15);border-radius:9px;padding:6px 9px;display:flex;align-items:center;gap:3px;font-size:12px;font-weight:800;color:#fff;flex-shrink:0;}
-  .status-open{color:var(--green);font-size:9px;font-weight:700;}
-  .star-rate{display:flex;align-items:center;gap:2px;font-size:12px;font-weight:800;color:#fff;background:#27272a;border:1px solid #3f3f46;border-radius:8px;padding:5px 7px;}
+  .status-open{color:var(--accent);font-size:9px;font-weight:700;}
+  .star-rate{display:flex;align-items:center;gap:2px;font-size:12px;font-weight:800;color:var(--strong);background:var(--chip);border:1px solid var(--line);border-radius:8px;padding:5px 7px;}
   .profile-cover{position:relative;height:192px;background:#18181b;}
   .profile-cover .cover-img{width:100%;height:100%;object-fit:cover;opacity:.8;}
   .cover-gradient{position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.9),transparent);}
@@ -94,75 +105,75 @@
   .cover-bottom .tag{background:rgba(0,0,0,0.4);backdrop-filter:blur(4px);font-size:8px;font-weight:800;padding:2px 8px;border-radius:999px;text-transform:uppercase;letter-spacing:.06em;}
   .cover-bottom h2{font-size:18px;font-weight:900;margin:4px 0 2px;display:flex;align-items:center;gap:6px;}
   .cover-bottom p{font-size:10px;color:#d4d4d8;margin:0;}
-  .info-strip{padding:14px;background:rgba(24,24,27,.6);border-bottom:1px solid var(--border);font-size:11px;color:#d4d4d8;display:flex;flex-direction:column;gap:8px;}
+  .info-strip{padding:14px;background:rgba(var(--tint2),.6);border-bottom:1px solid var(--border);font-size:11px;color:var(--soft);display:flex;flex-direction:column;gap:8px;}
   .info-strip .row{display:flex;align-items:center;gap:8px;}
   .item-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
   .item-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:10px;display:flex;flex-direction:column;justify-content:space-between;}
-  .item-card.hl{border-color:var(--green);}
+  .item-card.hl{border-color:var(--accent);}
   /* Square item image */
-  .item-img{width:100%;aspect-ratio:1/1;border-radius:10px;overflow:hidden;background:#27272a;margin-bottom:8px;display:flex;align-items:center;justify-content:center;font-size:28px;position:relative;}
+  .item-img{width:100%;aspect-ratio:1/1;border-radius:10px;overflow:hidden;background:var(--chip);margin-bottom:8px;display:flex;align-items:center;justify-content:center;font-size:28px;position:relative;}
   .item-img img{width:100%;height:100%;object-fit:cover;}
   /* Square gallery dots */
   .gallery-dots{display:flex;gap:4px;justify-content:center;position:absolute;bottom:5px;left:0;right:0;}
   .gallery-dot{width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,0.4);}
   .gallery-dot.active{background:#fff;}
-  .item-card h4{font-size:11px;font-weight:700;margin:0;color:#f4f4f5;line-height:1.3;}
-  .item-card .price{font-size:12px;font-weight:900;color:#fff;display:block;margin-top:4px;}
+  .item-card h4{font-size:11px;font-weight:700;margin:0;color:var(--text);line-height:1.3;}
+  .item-card .price{font-size:12px;font-weight:900;color:var(--strong);display:block;margin-top:4px;}
   .item-foot{margin-top:12px;padding-top:8px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;}
   .stock-txt{font-size:8px;color:var(--muted2);font-weight:700;text-transform:uppercase;}
-  .qty-box{display:flex;align-items:center;gap:4px;background:#27272a;border-radius:8px;padding:2px;}
-  .qty-box button{padding:4px;border-radius:6px;background:#18181b;color:#e4e4e7;}
-  .qty-box span{font-size:11px;font-weight:800;padding:0 4px;color:#fff;}
+  .qty-box{display:flex;align-items:center;gap:4px;background:var(--chip);border-radius:8px;padding:2px;}
+  .qty-box button{padding:4px;border-radius:6px;background:var(--card);color:var(--soft);}
+  .qty-box span{font-size:11px;font-weight:800;padding:0 4px;color:var(--strong);}
   .svc-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px;display:flex;justify-content:space-between;gap:10px;align-items:flex-start;margin-bottom:10px;}
-  .svc-card.hl{border-color:var(--green);}
+  .svc-card.hl{border-color:var(--accent);}
   /* Square svc thumb */
-  .svc-thumb{width:70px;height:70px;border-radius:10px;overflow:hidden;background:#27272a;flex-shrink:0;display:flex;align-items:center;justify-content:center;}
+  .svc-thumb{width:70px;height:70px;border-radius:10px;overflow:hidden;background:var(--chip);flex-shrink:0;display:flex;align-items:center;justify-content:center;}
   .svc-thumb img{width:100%;height:100%;object-fit:cover;}
-  .svc-thumb-mini{width:60px;height:60px;border-radius:8px;overflow:hidden;background:#27272a;flex-shrink:0;position:relative;cursor:pointer;}
+  .svc-thumb-mini{width:60px;height:60px;border-radius:8px;overflow:hidden;background:var(--chip);flex-shrink:0;position:relative;cursor:pointer;}
   .svc-thumb-mini img{width:100%;height:100%;object-fit:cover;}
-  .svc-card h4{font-size:12px;font-weight:800;margin:0 0 3px;color:#fff;}
+  .svc-card h4{font-size:12px;font-weight:800;margin:0 0 3px;color:var(--strong);}
   .svc-card p{font-size:10px;color:var(--muted2);margin:0;line-height:1.4;}
   .svc-meta{display:flex;gap:6px;align-items:center;margin-top:6px;}
-  .dur-pill{background:#27272a;color:#d4d4d8;font-size:9px;font-weight:700;padding:2px 6px;border-radius:5px;}
-  .svc-price{font-size:12px;font-weight:900;color:#1CE783;}
+  .dur-pill{background:var(--chip);color:var(--soft);font-size:9px;font-weight:700;padding:2px 6px;border-radius:5px;}
+  .svc-price{font-size:12px;font-weight:900;color:var(--accent);}
   .sticky-cart{position:sticky;bottom:0;z-index:20;background:var(--bg);border-top:1px solid var(--border);padding:14px;display:flex;justify-content:space-between;align-items:center;}
   .sticky-cart .lbl{font-size:9px;color:var(--muted2);font-weight:600;display:block;}
-  .sticky-cart .amt{font-size:16px;font-weight:900;color:#fff;}
+  .sticky-cart .amt{font-size:16px;font-weight:900;color:var(--strong);}
   .reserve-btn{background:var(--green);color:#000;font-weight:800;font-size:11px;padding:11px 18px;border-radius:12px;display:flex;align-items:center;gap:6px;}
   .review-box{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px;font-size:11px;margin-bottom:8px;}
   .review-box .top{display:flex;justify-content:space-between;margin-bottom:4px;}
-  .review-box .top strong{color:#f4f4f5;}
+  .review-box .top strong{color:var(--text);}
   .review-box p{margin:0;color:var(--muted);line-height:1.5;font-weight:500;}
-  .stars{color:#fbbf24;display:flex;gap:1px;}
+  .stars{color:var(--amber);display:flex;gap:1px;}
   .btn-green{background:var(--green);color:#000;font-weight:800;border-radius:10px;padding:10px;font-size:12px;}
-  .btn-ghost{background:#27272a;color:#d4d4d8;font-weight:700;border-radius:10px;padding:9px 12px;font-size:11px;}
-  .btn-danger{background:rgba(244,63,94,0.12);color:#fb7185;font-weight:700;border-radius:10px;padding:9px 12px;font-size:11px;border:1px solid rgba(244,63,94,0.2);}
-  textarea,.form-input{width:100%;background:#27272a;border:1px solid #3f3f46;border-radius:10px;padding:10px;font-size:11px;color:#fff;}
+  .btn-ghost{background:var(--chip);color:var(--soft);font-weight:700;border-radius:10px;padding:9px 12px;font-size:11px;}
+  .btn-danger{background:rgba(244,63,94,0.12);color:var(--rose);font-weight:700;border-radius:10px;padding:9px 12px;font-size:11px;border:1px solid rgba(244,63,94,0.2);}
+  textarea,.form-input{width:100%;background:var(--chip);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:11px;color:var(--strong);}
   textarea::placeholder,.form-input::placeholder{color:var(--muted2);}
   label.flbl{font-size:11px;font-weight:700;color:var(--muted);display:block;margin-bottom:4px;}
   .field{margin-bottom:12px;}
   .empty-state{text-align:center;padding:60px 20px;color:var(--muted2);font-size:12px;}
   .toast{position:fixed;top:80px;left:50%;transform:translateX(-50%);z-index:60;width:90%;max-width:380px;}
-  .toast-inner{padding:14px;border-radius:12px;background:#18181b;border:1px solid rgba(28,231,131,0.4);color:var(--green);display:flex;align-items:center;gap:10px;font-size:11px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.5);}
-  .toast-inner.warn{border-color:rgba(245,158,11,0.4);color:#fbbf24;}
-  .toast-inner.err{border-color:rgba(244,63,94,0.4);color:#fb7185;}
-  .toast-inner.info{border-color:rgba(59,130,246,0.4);color:#60a5fa;}
+  .toast-inner{padding:14px;border-radius:12px;background:var(--card);border:1px solid rgba(28,231,131,0.4);color:var(--accent);display:flex;align-items:center;gap:10px;font-size:11px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.5);}
+  .toast-inner.warn{border-color:rgba(245,158,11,0.4);color:var(--amber);}
+  .toast-inner.err{border-color:rgba(244,63,94,0.4);color:var(--rose);}
+  .toast-inner.info{border-color:rgba(59,130,246,0.4);color:var(--blue);}
   .overlay{position:fixed;inset:0;background:rgba(0,0,0,0.7);backdrop-filter:blur(3px);z-index:50;display:flex;left:50%;transform:translateX(-50%);width:100%;max-width:420px;}
   .overlay.center{align-items:center;justify-content:center;padding:16px;}
   .overlay.bottom{align-items:flex-end;justify-content:center;}
-  .modal-box{background:#18181b;border:1px solid var(--border);border-radius:18px;padding:20px;width:100%;max-width:360px;max-height:85vh;overflow-y:auto;}
+  .modal-box{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:20px;width:100%;max-width:360px;max-height:85vh;overflow-y:auto;}
   .drawer-box{background:var(--bg);border-top:1px solid var(--border);border-radius:20px 20px 0 0;padding:20px;width:100%;max-width:420px;margin:0 auto;max-height:85vh;overflow-y:auto;}
   .modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;}
-  .modal-head h3{font-size:14px;font-weight:800;margin:0;color:#fff;}
-  .x-btn{padding:5px;border-radius:999px;background:#27272a;color:#d4d4d8;}
-  .loc-item{padding:10px;border-radius:10px;font-size:12px;font-weight:600;display:flex;justify-content:space-between;align-items:center;color:#e4e4e7;width:100%;text-align:left;}
-  .loc-item.active{color:var(--green);background:var(--green-dim);}
+  .modal-head h3{font-size:14px;font-weight:800;margin:0;color:var(--strong);}
+  .x-btn{padding:5px;border-radius:999px;background:var(--chip);color:var(--soft);}
+  .loc-item{padding:10px;border-radius:10px;font-size:12px;font-weight:600;display:flex;justify-content:space-between;align-items:center;color:var(--soft);width:100%;text-align:left;}
+  .loc-item.active{color:var(--accent);background:var(--green-dim);}
   /* Multi-photo upload grid */
   .photo-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px;}
-  .photo-slot{aspect-ratio:1/1;border-radius:10px;overflow:hidden;background:#27272a;position:relative;display:flex;align-items:center;justify-content:center;}
+  .photo-slot{aspect-ratio:1/1;border-radius:10px;overflow:hidden;background:var(--chip);position:relative;display:flex;align-items:center;justify-content:center;}
   .photo-slot img{width:100%;height:100%;object-fit:cover;}
   .photo-slot .del-photo{position:absolute;top:3px;right:3px;width:18px;height:18px;background:rgba(244,63,94,0.9);border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:10px;font-weight:800;cursor:pointer;z-index:2;}
-  .photo-add-btn{aspect-ratio:1/1;border-radius:10px;border:2px dashed #3f3f46;background:rgba(39,39,42,0.6);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;position:relative;}
+  .photo-add-btn{aspect-ratio:1/1;border-radius:10px;border:2px dashed var(--line);background:rgba(var(--tint),0.6);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;position:relative;}
   .photo-add-btn span{font-size:9px;font-weight:700;color:var(--muted2);text-align:center;}
   .photo-add-btn input{position:absolute;inset:0;opacity:0;cursor:pointer;}
   /* Image lightbox */
@@ -170,19 +181,19 @@
   .lightbox img{width:100%;height:100%;object-fit:contain;}
   .lightbox-close{position:absolute;top:14px;right:14px;padding:8px;border-radius:999px;background:rgba(255,255,255,0.1);}
   .lightbox-nav{position:absolute;top:50%;transform:translateY(-50%);padding:10px;border-radius:999px;background:rgba(255,255,255,0.1);}
-  .remove-photo{font-size:10px;font-weight:700;color:#fb7185;margin-top:5px;display:inline-block;cursor:pointer;}
-  .upload-box{display:flex;align-items:center;justify-content:center;width:100%;height:96px;border-radius:12px;border:2px dashed #3f3f46;background:rgba(39,39,42,0.6);overflow:hidden;position:relative;cursor:pointer;}
+  .remove-photo{font-size:10px;font-weight:700;color:var(--rose);margin-top:5px;display:inline-block;cursor:pointer;}
+  .upload-box{display:flex;align-items:center;justify-content:center;width:100%;height:96px;border-radius:12px;border:2px dashed var(--line);background:rgba(var(--tint),0.6);overflow:hidden;position:relative;cursor:pointer;}
   .upload-box img{width:100%;height:100%;object-fit:cover;}
   .upload-box span{font-size:11px;color:var(--muted2);font-weight:600;}
   .upload-box input{position:absolute;inset:0;opacity:0;cursor:pointer;}
   .bottomnav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:420px;background:var(--bg);border-top:1px solid var(--border);padding:8px 14px;display:flex;justify-content:space-around;align-items:center;z-index:40;box-shadow:0 -4px 20px rgba(0,0,0,0.8);}
   .nav-btn{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 8px;color:#71717a;position:relative;}
-  .nav-btn.active{color:var(--green);}
+  .nav-btn.active{color:var(--accent);}
   .nav-btn span{font-size:9px;font-weight:700;}
   .nav-badge{position:absolute;top:-2px;right:0;width:15px;height:15px;background:var(--green);color:#000;font-size:8px;font-weight:800;border-radius:999px;display:flex;align-items:center;justify-content:center;}
   .stat-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px;text-align:center;}
   .stat-card .lbl{font-size:9px;color:var(--muted2);font-weight:700;text-transform:uppercase;letter-spacing:.05em;display:block;}
-  .stat-card .val{font-size:22px;font-weight:900;color:#fff;display:block;margin-top:4px;}
+  .stat-card .val{font-size:22px;font-weight:900;color:var(--strong);display:block;margin-top:4px;}
   .panel{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px;margin-bottom:16px;}
   .panel-title{font-size:11px;font-weight:700;color:var(--muted2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;}
   .verify-panel{padding:16px;border-radius:16px;background:var(--green-dim);border:1px solid rgba(28,231,131,0.2);margin-bottom:16px;}
@@ -193,35 +204,43 @@
   .order-card.expanded{border-color:rgba(28,231,131,0.3);}
   .order-card .top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;}
   .pill{font-size:9px;font-weight:700;padding:4px 9px;border-radius:999px;}
-  .pill.amber{background:rgba(245,158,11,0.15);color:#fbbf24;}
-  .pill.blue{background:rgba(59,130,246,0.15);color:#60a5fa;}
-  .pill.indigo{background:rgba(99,102,241,0.15);color:#818cf8;}
-  .pill.green{background:var(--green-dim2);color:var(--green);}
-  .pill.gray{background:#27272a;color:#a1a1aa;}
-  .pill.rose{background:rgba(244,63,94,0.15);color:#fb7185;}
-  .item-summary{background:rgba(39,39,42,0.6);padding:8px;border-radius:10px;font-size:11px;}
-  .item-summary .li{display:flex;justify-content:space-between;color:#d4d4d8;padding:2px 0;}
+  .pill.amber{background:rgba(245,158,11,0.15);color:var(--amber);}
+  .pill.blue{background:rgba(59,130,246,0.15);color:var(--blue);}
+  .pill.indigo{background:rgba(99,102,241,0.15);color:var(--indigo);}
+  .pill.green{background:var(--green-dim2);color:var(--accent);}
+  .pill.gray{background:var(--chip);color:var(--muted);}
+  .pill.rose{background:rgba(244,63,94,0.15);color:var(--rose);}
+  .item-summary{background:rgba(var(--tint),0.6);padding:8px;border-radius:10px;font-size:11px;}
+  .item-summary .li{display:flex;justify-content:space-between;color:var(--soft);padding:2px 0;}
   .code-box{display:flex;justify-content:space-between;align-items:center;padding:10px;border-radius:10px;background:var(--green-dim);border:1px solid rgba(28,231,131,0.2);margin-top:10px;}
-  .code-box code{font-size:15px;font-weight:900;color:#fff;font-family:monospace;}
-  .chip{display:inline-flex;align-items:center;gap:5px;background:#27272a;border:1px solid #3f3f46;border-radius:999px;padding:5px 6px 5px 10px;font-size:10px;font-weight:700;color:#e4e4e7;margin:0 6px 6px 0;}
-  .chip button{padding:2px;border-radius:999px;color:#a1a1aa;}
-  .badge-vip{font-size:8px;font-weight:800;padding:1px 5px;border-radius:5px;background:var(--green-dim2);color:var(--green);}
+  .code-box code{font-size:15px;font-weight:900;color:var(--strong);font-family:monospace;}
+  .chip{display:inline-flex;align-items:center;gap:5px;background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:5px 6px 5px 10px;font-size:10px;font-weight:700;color:var(--soft);margin:0 6px 6px 0;}
+  .chip button{padding:2px;border-radius:999px;color:var(--muted);}
+  .badge-vip{font-size:8px;font-weight:800;padding:1px 5px;border-radius:5px;background:var(--green-dim2);color:var(--accent);}
   .flex-gap{display:flex;gap:8px;}
   .grow{flex:1;}
   .small-muted{font-size:10px;color:var(--muted2);}
-  .order-detail-row{display:flex;justify-content:space-between;font-size:11px;padding:5px 0;border-bottom:1px solid rgba(39,39,42,0.8);}
+  .order-detail-row{display:flex;justify-content:space-between;font-size:11px;padding:5px 0;border-bottom:1px solid rgba(var(--tint),0.8);}
   .order-detail-row:last-child{border-bottom:none;}
   .code-gate{background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.25);border-radius:12px;padding:14px;margin-top:10px;}
-  .code-gate p{font-size:11px;color:#fbbf24;font-weight:700;margin:0 0 8px;}
+  .code-gate p{font-size:11px;color:var(--amber);font-weight:700;margin:0 0 8px;}
   /* Notif item */
   .notif-item{padding:12px;border-radius:12px;border:1px solid var(--border);background:var(--card);margin-bottom:8px;transition:.15s;}
   .notif-item:active{transform:scale(0.98);}
   .notif-item.unread{border-color:rgba(28,231,131,0.35);background:rgba(28,231,131,0.04);}
-  .notif-title{font-weight:800;color:#e4e4e7;font-size:12px;display:flex;align-items:center;gap:6px;}
+  .notif-title{font-weight:800;color:var(--soft);font-size:12px;display:flex;align-items:center;gap:6px;}
   .notif-dot{width:7px;height:7px;border-radius:50%;background:var(--green);flex-shrink:0;}
   .notif-msg{font-size:11px;color:var(--muted);font-weight:600;margin-top:3px;line-height:1.4;}
   .notif-time{font-size:9px;color:var(--muted2);font-weight:600;margin-top:4px;}
-</style>
+.cover-bottom{color:#fff;}
+  :root[data-theme=light]{
+    --bg:#f6f6f8;--card:#fff;--card2:#f0f0f3;--border:#e4e4e7;--text:#18181b;--muted:#52525b;--muted2:#6b6b74;
+    --strong:#09090b;--soft:#3f3f46;--chip:#ececef;--line:#d4d4d8;--page:#e4e4e7;--accent:#047857;
+    --blue:#1d4ed8;--amber:#92400e;--rose:#be123c;--indigo:#4338ca;
+    --tint:228,228,231;--tint2:255,255,255;--topbar:rgba(255,255,255,0.97);
+  }
+  :root[data-theme=light] .bottomnav{box-shadow:0 -4px 20px rgba(0,0,0,0.08);}
+  </style>
 </head>
 <body>
 <div id="app"></div>
@@ -397,7 +416,7 @@ const st={
   oVerifyCode:'',oVerifyResult:null,oVerifyError:null,
   oDeliveryGateId:null,oDeliveryGateCode:'',oDeliveryGateError:'',
   oPickupGateId:null,oPickupGateCode:'',oPickupGateError:'',
-  pushOn:false,cHighlightOrder:null,
+  pushOn:false,showSettings:false,cHighlightOrder:null,
   oBookGateId:null,oBookGateCode:'',oBookGateError:'',
   oExpandedOrderId:null,
   newBus:{name:'',desc:'',type:'products',category:'Grocery',district:'',locality:'',address:'',phone:'',hours:'09:00 AM – 09:00 PM',image:null,delivery:false,deliveryFee:'40',newCategory:''},
@@ -505,6 +524,24 @@ function activeOrderCount(ownerEmail){
   const activeRes=db.reservations.filter(r=>myBiz.some(b=>b.id===r.bizId)&&!TERMINAL_ORDER_STATUSES.includes(r.status));
   const activeBook=db.bookings.filter(b=>myBiz.some(bz=>bz.id===b.bizId)&&!TERMINAL_BOOK_STATUSES.includes(b.status));
   return activeRes.length+activeBook.length;
+}
+
+// Orders and bookings the seller hasn't acted on yet.
+function newOrderCount(ownerEmail){
+  const mine=new Set(db.businesses.filter(b=>b.ownerEmail===ownerEmail).map(b=>b.id));
+  return db.reservations.filter(r=>mine.has(r.bizId)&&r.status==='Pending').length
+    +db.bookings.filter(b=>mine.has(b.bizId)&&b.status==='Requested').length;
+}
+
+// Large pictures of what was ordered. Tap one to view it full screen.
+function orderItemsBig(items){
+  return`<div style="display:grid;grid-template-columns:${items.length>1?'1fr 1fr':'1fr'};gap:8px;margin-bottom:8px;">${items.map(i=>{
+    const img=i.image&&i.image.startsWith('https:');
+    return`<div style="min-width:0;">
+      <div class="item-img" style="margin-bottom:5px;font-size:64px;">${img?`<img src="${esc(i.image)}" alt="${esc(i.name)}" data-src="${esc(i.image)}" onclick="event.stopPropagation();st.lightbox={photos:[this.dataset.src],index:0};render()">`:esc(i.image||'📦')}</div>
+      <div style="font-size:12px;font-weight:800;color:var(--text);">${esc(i.name)}</div>
+      <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);"><span>Qty ${i.qty}</span><strong style="color:var(--text);">₹${i.price*i.qty}</strong></div>
+    </div>`;}).join('')}</div>`;
 }
 
 /* ── CLOUD HELPERS ── */
@@ -678,7 +715,7 @@ function pushButton(){
   if(!pushSupported()){
     return /iphone|ipad/i.test(navigator.userAgent)?`<p class="small-muted" style="text-align:center;margin-bottom:10px;">For notifications on iPhone: Share → Add to Home Screen, then open SORTED from there.</p>`:'';
   }
-  return`<button class="btn-ghost" style="width:100%;color:${HULU};background:var(--green-dim);margin-bottom:10px;display:flex;align-items:center;justify-content:center;gap:6px;" onclick="togglePush()">${I.bell} ${st.pushOn?'Turn off notifications':'Turn on notifications'}</button>`;
+  return`<button class="btn-ghost" style="width:100%;color:var(--accent);background:var(--green-dim);margin-bottom:10px;display:flex;align-items:center;justify-content:center;gap:6px;" onclick="togglePush()">${I.bell} ${st.pushOn?'Turn off notifications':'Turn on notifications'}</button>`;
 }
 
 /* ── BUYER CANCELLATION (2 minutes, also enforced by the database) ── */
@@ -691,7 +728,7 @@ function cancelButton(kind,rec){
   // Re-render when the window closes so the button disappears.
   clearTimeout(_cancelTimer);_cancelTimer=setTimeout(render,Math.min(left,CANCEL_MS)+500);
   const until=new Date(rec.timestamp+CANCEL_MS).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
-  return`<button class="btn-ghost" style="width:100%;margin-top:10px;color:#fb7185;background:rgba(244,63,94,0.1);" onclick="cancelMine('${kind}','${rec.id}')">Cancel ${kind} (until ${until})</button>`;
+  return`<button class="btn-ghost" style="width:100%;margin-top:10px;color:var(--rose);background:rgba(244,63,94,0.1);" onclick="cancelMine('${kind}','${rec.id}')">Cancel ${kind} (until ${until})</button>`;
 }
 function cancelMine(kind,id){
   if(!window.confirm(`Cancel this ${kind}?`))return;
@@ -701,9 +738,17 @@ function cancelMine(kind,id){
   });
 }
 
+function setTheme(t){store('sorted.theme',t);applyTheme(t);render();}
+function settingsPanel(){
+  const cur=document.documentElement.dataset.theme==='light'?'light':'dark';
+  const opt=(t,label)=>`<button onclick="setTheme('${t}')" style="flex:1;padding:10px;border-radius:8px;font-size:12px;font-weight:800;${cur===t?'background:var(--green);color:#000;':'color:var(--muted);'}">${label}</button>`;
+  return`<button class="btn-ghost" style="width:100%;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;" onclick="st.showSettings=!st.showSettings;render()"><span>⚙️ Settings</span>${st.showSettings?I.chevronD:I.chevron}</button>
+  ${st.showSettings?`<div class="panel" style="margin-bottom:10px;"><div class="panel-title">Appearance</div><div style="display:flex;gap:4px;background:var(--chip);padding:4px;border-radius:12px;">${opt('dark','🌙 Dark')}${opt('light','☀️ Light')}</div></div>`:''}`;
+}
+
 function installAppButton(){
   if(st.pwaInstalled)return'';
-  return`<button class="btn-ghost" style="width:100%;color:${HULU};background:var(--green-dim);margin-bottom:10px;display:flex;align-items:center;justify-content:center;gap:6px;" onclick="installApp()">${I.download} Install App</button>`;
+  return`<button class="btn-ghost" style="width:100%;color:var(--accent);background:var(--green-dim);margin-bottom:10px;display:flex;align-items:center;justify-content:center;gap:6px;" onclick="installApp()">${I.download} Install App</button>`;
 }
 
 /* ── IMAGE UTILS: resilient decoding, manual crop + compression ── */
@@ -740,7 +785,7 @@ function openImageCropper(source,aspect,onDone){
   const overlay=document.createElement('div');
   overlay.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;padding:18px;';
   const box=document.createElement('div');
-  box.style.cssText='width:min(100%,440px);background:#18181b;border:1px solid #3f3f46;border-radius:18px;padding:16px;color:#fff;font-family:inherit;';
+  box.style.cssText='width:min(100%,440px);background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;color:var(--strong);font-family:inherit;';
   const preview=document.createElement('div');
   preview.style.cssText=`width:100%;aspect-ratio:${ratio};max-height:55vh;background:#09090b;overflow:hidden;border-radius:12px;position:relative;`;
   // Use a canvas preview so ImageBitmap and HTMLImageElement behave identically.
@@ -752,15 +797,15 @@ function openImageCropper(source,aspect,onDone){
   title.style.cssText='font-size:16px;font-weight:800;margin-bottom:12px;';
   const hint=document.createElement('div');
   hint.textContent='Move the crop area with the controls, then apply.';
-  hint.style.cssText='font-size:11px;color:#a1a1aa;margin:10px 0 14px;';
+  hint.style.cssText='font-size:11px;color:var(--muted);margin:10px 0 14px;';
   const controls=document.createElement('div');
-  controls.style.cssText='display:grid;gap:10px;font-size:12px;color:#d4d4d8;';
+  controls.style.cssText='display:grid;gap:10px;font-size:12px;color:var(--soft);';
   function slider(label,key,min,max,step){
     const wrap=document.createElement('label');
     wrap.style.cssText='display:grid;grid-template-columns:75px 1fr;align-items:center;gap:8px;';
     const name=document.createElement('span');name.textContent=label;
     const input=document.createElement('input');input.type='range';input.min=min;input.max=max;input.step=step;input.value=state[key];
-    input.style.cssText='width:100%;accent-color:#1ce783;';
+    input.style.cssText='width:100%;accent-color:var(--accent);';
     input.addEventListener('input',()=>{state[key]=Number(input.value);drawPreview();});
     wrap.append(name,input);controls.appendChild(wrap);
   }
@@ -768,7 +813,7 @@ function openImageCropper(source,aspect,onDone){
   const actions=document.createElement('div');
   actions.style.cssText='display:flex;gap:8px;margin-top:16px;';
   const cancel=document.createElement('button');cancel.textContent='Cancel';
-  cancel.style.cssText='flex:1;padding:12px;border-radius:10px;background:#27272a;color:#fff;border:0;font-weight:700;';
+  cancel.style.cssText='flex:1;padding:12px;border-radius:10px;background:var(--chip);color:var(--strong);border:0;font-weight:700;';
   const apply=document.createElement('button');apply.textContent='Use photo';
   apply.style.cssText='flex:1;padding:12px;border-radius:10px;background:#1ce783;color:#052e16;border:0;font-weight:800;';
   actions.append(cancel,apply);box.append(title,preview,hint,controls,actions);overlay.appendChild(box);document.body.appendChild(overlay);
@@ -1360,15 +1405,12 @@ function handlePopState(e){
 window.addEventListener('popstate',handlePopState);
 
 /* ── RENDER ── */
-// Number on the app icon: orders and bookings still in progress.
+// Number on the app icon: new orders and bookings waiting for the seller.
 let _badge=null;
 function updateBadge(){
   if(!navigator.setAppBadge)return;
   const c=cSession(),o=oSession();
-  let n=0;
-  if(o)n=activeOrderCount(o.user.email);
-  else if(c)n=db.reservations.filter(r=>r.customerEmail===c.user.email&&!TERMINAL_ORDER_STATUSES.includes(r.status)).length
-    +db.bookings.filter(b=>b.customerEmail===c.user.email&&!TERMINAL_BOOK_STATUSES.includes(b.status)).length;
+  const n=o?newOrderCount(o.user.email):0;
   if(n===_badge)return;
   _badge=n;
   (n?navigator.setAppBadge(n):navigator.clearAppBadge()).catch(()=>{});
@@ -1430,7 +1472,7 @@ function renderLightbox(){
       <button class="lightbox-nav" style="left:8px;" onclick="event.stopPropagation();lightboxPrev()">${I.arrowL}</button>
       <button class="lightbox-nav" style="right:8px;" onclick="event.stopPropagation();lightboxNext()">${I.arrowR}</button>
       <div style="position:absolute;bottom:14px;left:0;right:0;display:flex;justify-content:center;gap:5px;">
-        ${photos.map((_,i)=>`<div style="width:6px;height:6px;border-radius:50%;background:${i===index?'#fff':'rgba(255,255,255,0.3)'};"></div>`).join('')}
+        ${photos.map((_,i)=>`<div style="width:6px;height:6px;border-radius:50%;background:${i===index?'var(--strong)':'rgba(255,255,255,0.3)'};"></div>`).join('')}
       </div>`:''}
     <button class="lightbox-close" onclick="closeLightbox()">${I.x}</button>
   </div>`;
@@ -1439,9 +1481,9 @@ function renderLightbox(){
 function coverImgHtml(biz){
   if(biz.coverImage){
     return`<img src="${esc(biz.coverImage)}" style="width:100%;height:100%;object-fit:cover;" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
-    <div style="display:none;width:100%;height:100%;align-items:center;justify-content:center;font-size:40px;background:#27272a;">${esc(biz.coverEmoji||'🏪')}</div>`;
+    <div style="display:none;width:100%;height:100%;align-items:center;justify-content:center;font-size:40px;background:var(--chip);">${esc(biz.coverEmoji||'🏪')}</div>`;
   }
-  return`<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:40px;background:#27272a;">${esc(biz.coverEmoji||'🏪')}</div>`;
+  return`<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:40px;background:var(--chip);">${esc(biz.coverEmoji||'🏪')}</div>`;
 }
 function thumbImgHtml(biz){
   if(biz.coverImage){
@@ -1481,10 +1523,10 @@ function itemImgHtml(item,clickable){
     onclick="event.stopPropagation();openLightbox(${photosJson},${idx})">
     <img src="${esc(cur)}" onerror="this.parentElement.innerHTML='<span style=\\'font-size:28px;\\'>${esc(item.emoji||'📦')}</span>'">
     ${photos.length>1?`
-      <button onclick="itemGalleryPrev('${item.id}',${photos.length},event)" style="position:absolute;left:3px;top:50%;transform:translateY(-50%);background:rgba(0,0,0,0.55);border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;color:#fff;z-index:2;font-size:11px;">‹</button>
-      <button onclick="itemGalleryNext('${item.id}',${photos.length},event)" style="position:absolute;right:3px;top:50%;transform:translateY(-50%);background:rgba(0,0,0,0.55);border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;color:#fff;z-index:2;font-size:11px;">›</button>
+      <button onclick="itemGalleryPrev('${item.id}',${photos.length},event)" style="position:absolute;left:3px;top:50%;transform:translateY(-50%);background:rgba(0,0,0,0.55);border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;color:var(--strong);z-index:2;font-size:11px;">‹</button>
+      <button onclick="itemGalleryNext('${item.id}',${photos.length},event)" style="position:absolute;right:3px;top:50%;transform:translateY(-50%);background:rgba(0,0,0,0.55);border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;color:var(--strong);z-index:2;font-size:11px;">›</button>
       <div class="gallery-dots">${photos.map((_,i)=>`<div class="gallery-dot${i===idx?' active':''}"></div>`).join('')}</div>
-      <div style="position:absolute;bottom:5px;right:5px;background:rgba(0,0,0,0.6);border-radius:5px;padding:2px 5px;font-size:9px;font-weight:700;color:#fff;">${idx+1}/${photos.length}</div>
+      <div style="position:absolute;bottom:5px;right:5px;background:rgba(0,0,0,0.6);border-radius:5px;padding:2px 5px;font-size:9px;font-weight:700;color:var(--strong);">${idx+1}/${photos.length}</div>
     `:''}
   </div>`;
 }
@@ -1517,7 +1559,7 @@ function renderAuth(){
       <div class="logo" style="justify-content:center;font-size:26px;"><span class="g">SOR</span><span>TED</span></div>
       <p class="small-muted" style="margin-top:6px;font-weight:600;">Your neighborhood, sorted.</p>
     </div>
-    <div class="flex-gap" style="margin-bottom:18px;background:#18181b;border-radius:10px;padding:3px;border:1px solid var(--border);">
+    <div class="flex-gap" style="margin-bottom:18px;background:var(--card);border-radius:10px;padding:3px;border:1px solid var(--border);">
       <button style="flex:1;padding:9px;border-radius:8px;font-size:12px;font-weight:700;${!isUp?`background:${HULU};color:#000;`:'color:var(--muted)'}" onclick="switchAuthScreen('login')">Log In</button>
       <button style="flex:1;padding:9px;border-radius:8px;font-size:12px;font-weight:700;${isUp?`background:${HULU};color:#000;`:'color:var(--muted)'}" onclick="switchAuthScreen('signup')">Sign Up</button>
     </div>
@@ -1529,24 +1571,24 @@ function renderAuth(){
       <div class="field" style="margin-bottom:0;"><label class="flbl">Password</label><input type="password" class="form-input" data-f="auth-pass" placeholder="Create a password" value="${esc(st.authForm.password)}" oninput="st.authForm.password=this.value"></div>
       <div style="margin-top:14px;"><label class="flbl">Sign up as</label>
         <div class="grid2">
-          <button onclick="st.authRole='customer';render()" style="padding:14px 8px;border-radius:12px;border:2px solid ${st.authRole==='customer'?HULU:'#27272a'};background:${st.authRole==='customer'?'var(--green-dim)':'#18181b'};display:flex;flex-direction:column;align-items:center;gap:6px;">
-            <span style="color:${st.authRole==='customer'?HULU:'#a1a1aa'};">${I.user}</span>
-            <span style="font-size:11px;font-weight:800;color:${st.authRole==='customer'?'#fff':'#a1a1aa'};">Customer</span>
+          <button onclick="st.authRole='customer';render()" style="padding:14px 8px;border-radius:12px;border:2px solid ${st.authRole==='customer'?HULU:'var(--chip)'};background:${st.authRole==='customer'?'var(--green-dim)':'var(--card)'};display:flex;flex-direction:column;align-items:center;gap:6px;">
+            <span style="color:${st.authRole==='customer'?'var(--accent)':'var(--muted)'};">${I.user}</span>
+            <span style="font-size:11px;font-weight:800;color:${st.authRole==='customer'?'var(--strong)':'var(--muted)'};">Customer</span>
           </button>
-          <button onclick="st.authRole='owner';render()" style="padding:14px 8px;border-radius:12px;border:2px solid ${st.authRole==='owner'?HULU:'#27272a'};background:${st.authRole==='owner'?'var(--green-dim)':'#18181b'};display:flex;flex-direction:column;align-items:center;gap:6px;">
-            <span style="color:${st.authRole==='owner'?HULU:'#a1a1aa'};">${I.store}</span>
-            <span style="font-size:11px;font-weight:800;color:${st.authRole==='owner'?'#fff':'#a1a1aa'};">Business Owner</span>
+          <button onclick="st.authRole='owner';render()" style="padding:14px 8px;border-radius:12px;border:2px solid ${st.authRole==='owner'?HULU:'var(--chip)'};background:${st.authRole==='owner'?'var(--green-dim)':'var(--card)'};display:flex;flex-direction:column;align-items:center;gap:6px;">
+            <span style="color:${st.authRole==='owner'?'var(--accent)':'var(--muted)'};">${I.store}</span>
+            <span style="font-size:11px;font-weight:800;color:${st.authRole==='owner'?'var(--strong)':'var(--muted)'};">Business Owner</span>
           </button>
         </div>
       </div>`:
     `<div class="field"><label class="flbl">Email Address</label><input type="email" class="form-input" data-f="login-email" placeholder="you@example.com" value="${esc(st.loginForm.email)}" oninput="st.loginForm.email=this.value"></div>
       <div class="field" style="margin-bottom:0;"><label class="flbl">Password</label><input type="password" class="form-input" data-f="login-pass" placeholder="Your password" value="${esc(st.loginForm.password)}" oninput="st.loginForm.password=this.value"></div>
-      <div style="display:flex;justify-content:flex-end;margin-top:9px;"><button type="button" onclick="handleForgotPassword()" style="background:none;border:0;color:${HULU};font-size:11px;font-weight:800;padding:4px 0;${st.authBusy?'opacity:.5;pointer-events:none;':''}">Forgot password?</button></div>`}
+      <div style="display:flex;justify-content:flex-end;margin-top:9px;"><button type="button" onclick="handleForgotPassword()" style="background:none;border:0;color:var(--accent);font-size:11px;font-weight:800;padding:4px 0;${st.authBusy?'opacity:.5;pointer-events:none;':''}">Forgot password?</button></div>`}
     </div>
-    ${st.authError?`<div style="color:${st.authError.startsWith('Password reset email sent')?'#86efac':'#fb7185'};font-size:11px;font-weight:700;text-align:center;margin:10px 0;">${esc(st.authError)}</div>`:''}
+    ${st.authError?`<div style="color:${st.authError.startsWith('Password reset email sent')?'#86efac':'var(--rose)'};font-size:11px;font-weight:700;text-align:center;margin:10px 0;">${esc(st.authError)}</div>`:''}
     <button class="btn-green" style="width:100%;margin-top:12px;padding:13px;${st.authBusy?'opacity:.6;pointer-events:none;':''}" onclick="${isUp?'handleSignup()':'handleLogin()'}">${st.authBusy?'Please wait…':(isUp?'Create Account':'Log In')}</button>
     ${!isUp?`<div style="display:flex;align-items:center;gap:10px;margin:18px 0;color:var(--muted2);font-size:10px;font-weight:700;"><span style="height:1px;background:var(--border);flex:1;"></span>OR<span style="height:1px;background:var(--border);flex:1;"></span></div>
-      <button onclick="browseAsGuest()" style="width:100%;padding:13px;border-radius:12px;border:1px solid ${HULU};background:transparent;color:${HULU};font-size:12px;font-weight:800;">Continue as Guest · Browse Businesses & Products</button>`:''}
+      <button onclick="browseAsGuest()" style="width:100%;padding:13px;border-radius:12px;border:1px solid ${HULU};background:transparent;color:var(--accent);font-size:12px;font-weight:800;">Continue as Guest · Browse Businesses & Products</button>`:''}
   </div>`;
 }
 
@@ -1598,7 +1640,7 @@ function renderHome(){
     ${featured.length?`
     <div style="display:flex;justify-content:space-between;align-items:center;margin:18px 0 10px;">
       <div class="section-title" style="margin:0;">Featured</div>
-      <span style="display:flex;align-items:center;gap:4px;font-size:10px;font-weight:700;color:${HULU};background:var(--green-dim);padding:3px 8px;border-radius:999px;">${I.sparkle} VIP</span>
+      <span style="display:flex;align-items:center;gap:4px;font-size:10px;font-weight:700;color:var(--accent);background:var(--green-dim);padding:3px 8px;border-radius:999px;">${I.sparkle} VIP</span>
     </div>
     ${featured.map(b=>`<div class="biz-feature" onclick="st.cBizId='${b.id}';render()">
       <div class="cover">${coverImgHtml(b)}</div>
@@ -1612,7 +1654,7 @@ function renderHome(){
       <div class="thumb">${thumbImgHtml(b)}</div>
       <div class="info"><h4>${esc(b.name)}</h4><p class="sub">${esc(b.category)}</p><span class="status-open">● ${esc(b.status)}</span></div>
       <div class="star-rate">${I.star}${b.reviewsCount?b.rating:'New'}</div>
-    </div>`).join('')}`:`<div class="empty-state" style="padding:40px 0;"><div style="font-size:32px;margin-bottom:10px;">🏪</div><strong style="color:#d4d4d8;display:block;">No businesses yet</strong></div>`}
+    </div>`).join('')}`:`<div class="empty-state" style="padding:40px 0;"><div style="font-size:32px;margin-bottom:10px;">🏪</div><strong style="color:var(--soft);display:block;">No businesses yet</strong></div>`}
   </div>`;
 }
 
@@ -1620,17 +1662,17 @@ function renderProductsBrowse(){
   if(!st.cCategory)return`<div class="section">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
       <button onclick="st.cType=null;render()" style="display:flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:var(--muted);">${I.back} Back</button>
-      <span style="font-size:11px;font-weight:900;color:${HULU};text-transform:uppercase;">Products</span>
+      <span style="font-size:11px;font-weight:900;color:var(--accent);text-transform:uppercase;">Products</span>
     </div>
     <div class="grid2">${st.categories.products.map(cat=>{
       const cnt=customerVisibleBusinesses().filter(b=>b.type==='products'&&b.category===cat).length;
-      return`<button class="cat-card" style="padding:14px;" onclick="st.cCategory='${esc(cat)}';render()"><span style="font-size:12px;font-weight:700;color:#f4f4f5;display:block;">${esc(cat)}</span><span class="small-muted" style="font-weight:700;display:block;margin-top:4px;">${cnt} Shops</span></button>`;
+      return`<button class="cat-card" style="padding:14px;" onclick="st.cCategory='${esc(cat)}';render()"><span style="font-size:12px;font-weight:700;color:var(--text);display:block;">${esc(cat)}</span><span class="small-muted" style="font-weight:700;display:block;margin-top:4px;">${cnt} Shops</span></button>`;
     }).join('')}</div></div>`;
   const list=customerVisibleBusinesses().filter(b=>b.type==='products'&&b.category===st.cCategory);
   return`<div class="section">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
       <button onclick="st.cCategory=null;render()" style="display:flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:var(--muted);">${I.back} Categories</button>
-      <span style="font-size:11px;font-weight:900;color:${HULU};">${esc(st.cCategory)}</span>
+      <span style="font-size:11px;font-weight:900;color:var(--accent);">${esc(st.cCategory)}</span>
     </div>
     ${list.length?list.map(b=>`<div class="biz-tile" onclick="st.cBizId='${b.id}';render()">
       <div class="tile-bg">${coverImgHtml(b)}</div>
@@ -1648,25 +1690,25 @@ function renderServicesBrowse(){
   if(!st.cCategory)return`<div class="section">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
       <button onclick="st.cType=null;render()" style="display:flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:var(--muted);">${I.back} Back</button>
-      <span style="font-size:11px;font-weight:900;color:${HULU};text-transform:uppercase;">Services</span>
+      <span style="font-size:11px;font-weight:900;color:var(--accent);text-transform:uppercase;">Services</span>
     </div>
     <div class="grid2">${st.categories.services.map(cat=>{
       const cnt=customerVisibleBusinesses().filter(b=>b.type==='services'&&b.category===cat).length;
-      return`<button class="cat-card" style="padding:14px;" onclick="st.cCategory='${esc(cat)}';render()"><span style="font-size:12px;font-weight:700;color:#f4f4f5;display:block;">${esc(cat)}</span><span class="small-muted" style="font-weight:700;display:block;margin-top:4px;">${cnt} Providers</span></button>`;
+      return`<button class="cat-card" style="padding:14px;" onclick="st.cCategory='${esc(cat)}';render()"><span style="font-size:12px;font-weight:700;color:var(--text);display:block;">${esc(cat)}</span><span class="small-muted" style="font-weight:700;display:block;margin-top:4px;">${cnt} Providers</span></button>`;
     }).join('')}</div></div>`;
   const list=customerVisibleBusinesses().filter(b=>b.type==='services'&&b.category===st.cCategory);
   return`<div class="section">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
       <button onclick="st.cCategory=null;render()" style="display:flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:var(--muted);">${I.back} Categories</button>
-      <span style="font-size:11px;font-weight:900;color:${HULU};">${esc(st.cCategory)}</span>
+      <span style="font-size:11px;font-weight:900;color:var(--accent);">${esc(st.cCategory)}</span>
     </div>
     ${list.length?list.map(b=>`<div class="biz-tile" onclick="st.cBizId='${b.id}';render()">
       <div class="tile-bg">${coverImgHtml(b)}</div>
       <div class="tile-gradient"></div>
-      <div class="tile-top"><span style="background:rgba(0,0,0,0.55);backdrop-filter:blur(4px);color:${HULU};font-size:9px;font-weight:800;padding:3px 8px;border-radius:6px;">${b.items.length?'From ₹'+Math.min(...b.items.map(i=>i.price)):'No services yet'}</span></div>
+      <div class="tile-top"><span style="background:rgba(0,0,0,0.55);backdrop-filter:blur(4px);color:var(--green);font-size:9px;font-weight:800;padding:3px 8px;border-radius:6px;">${b.items.length?'From ₹'+Math.min(...b.items.map(i=>i.price)):'No services yet'}</span></div>
       <div class="tile-content">
         <div style="min-width:0;"><h4>${esc(b.name)}</h4><p class="sub">${esc([b.locality,b.district].filter(Boolean).join(', ')||b.address)}</p></div>
-        <div class="rate-pill" style="color:#fbbf24;">${I.star}${b.reviewsCount?b.rating:'New'}</div>
+        <div class="rate-pill" style="color:var(--amber);">${I.star}${b.reviewsCount?b.rating:'New'}</div>
       </div>
     </div>`).join(''):`<div class="empty-state">No providers in this category yet.</div>`}
   </div>`;
@@ -1724,15 +1766,15 @@ function renderBizProfile(){
       </div>
       <div class="cover-bottom">
         <span class="tag">${esc(b.category)} • ${b.type.toUpperCase()}</span>
-        <h2>${esc(b.name)}${b.premium?` <span style="color:${HULU};">${I.award}</span>`:''}</h2>
+        <h2>${esc(b.name)}${b.premium?` <span style="color:var(--accent);">${I.award}</span>`:''}</h2>
         <p>${esc(b.description)}</p>
       </div>
     </div>
     <div class="info-strip">
       <div class="row">${I.pin}<span>${esc([b.locality,b.district].filter(Boolean).join(', ')||b.address)}${b.address?` • ${esc(b.address)}`:''}</span></div>
-      <div class="row">${I.clock}<span>${esc(b.hours)}</span><span>•</span><span style="color:${HULU};font-weight:700;">● ${esc(b.status)}</span></div>
+      <div class="row">${I.clock}<span>${esc(b.hours)}</span><span>•</span><span style="color:var(--accent);font-weight:700;">● ${esc(b.status)}</span></div>
       <div class="row">${I.phone}<span>${esc(b.contact)}</span></div>
-      ${b.type==='products'?`<div class="row">${b.deliveryEnabled?`<span style="color:#60a5fa;font-weight:700;">🚚 Delivery +₹${b.deliveryFee}</span>`:`<span class="small-muted">Self-pickup only</span>`}</div>`:''}
+      ${b.type==='products'?`<div class="row">${b.deliveryEnabled?`<span style="color:var(--blue);font-weight:700;">🚚 Delivery +₹${b.deliveryFee}</span>`:`<span class="small-muted">Self-pickup only</span>`}</div>`:''}
     </div>
     <div class="section">
       <div class="section-title" style="margin-top:0;">${b.type==='products'?'Products':'Services'}</div>
@@ -1759,9 +1801,9 @@ function renderBizProfile(){
             ontouchend="galTouchEnd('svc_${item.id}',${photos.length},event)"
             onclick="event.stopPropagation()">
             ${(()=>{const si=_galleryIdx['svc_'+item.id]||0;const ph=photos[si];return`<img src="${esc(ph)}" style="width:100%;height:100%;object-fit:cover;" onclick="event.stopPropagation();openLightbox(${JSON.stringify(photos).replace(/"/g,'&quot;')},${si})">
-            ${photos.length>1?`<div style="position:absolute;bottom:3px;right:3px;background:rgba(0,0,0,0.7);border-radius:4px;padding:1px 4px;font-size:8px;font-weight:700;color:#fff;">${si+1}/${photos.length}</div>
-            <button onclick="itemGalleryPrev('svc_${item.id}',${photos.length},event)" style="position:absolute;left:1px;top:50%;transform:translateY(-50%);background:rgba(0,0,0,0.55);border-radius:50%;width:16px;height:16px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:10px;">‹</button>
-            <button onclick="itemGalleryNext('svc_${item.id}',${photos.length},event)" style="position:absolute;right:1px;top:50%;transform:translateY(-50%);background:rgba(0,0,0,0.55);border-radius:50%;width:16px;height:16px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:10px;">›</button>`:''}`;})()} 
+            ${photos.length>1?`<div style="position:absolute;bottom:3px;right:3px;background:rgba(0,0,0,0.7);border-radius:4px;padding:1px 4px;font-size:8px;font-weight:700;color:var(--strong);">${si+1}/${photos.length}</div>
+            <button onclick="itemGalleryPrev('svc_${item.id}',${photos.length},event)" style="position:absolute;left:1px;top:50%;transform:translateY(-50%);background:rgba(0,0,0,0.55);border-radius:50%;width:16px;height:16px;display:flex;align-items:center;justify-content:center;color:var(--strong);font-size:10px;">‹</button>
+            <button onclick="itemGalleryNext('svc_${item.id}',${photos.length},event)" style="position:absolute;right:1px;top:50%;transform:translateY(-50%);background:rgba(0,0,0,0.55);border-radius:50%;width:16px;height:16px;display:flex;align-items:center;justify-content:center;color:var(--strong);font-size:10px;">›</button>`:''}`;})()} 
           </div>`:``}
           <div style="flex:1;min-width:0;"><h4>${esc(item.name)}</h4><p>${esc(item.desc||'Professional service')}</p>
           <div class="svc-meta"><span class="dur-pill">${esc(item.duration||'45 mins')}</span><span class="svc-price">₹${item.price}</span></div></div>
@@ -1774,14 +1816,14 @@ function renderBizProfile(){
       <div><span class="lbl">Cart — this shop</span><span class="amt">₹${Object.entries(busCart).reduce((sum,[id,qty])=>{const p=b.items.find(i=>i.id===id);return sum+(p?p.price*qty:0);},0)}</span></div>
       <button class="reserve-btn" onclick="st.cBizId=null;st.cTab='cart';render()">${I.bag} Cart</button>
     </div>`:''}
-    <div class="section" style="background:rgba(24,24,27,.4);border-top:1px solid var(--border);">
+    <div class="section" style="background:rgba(var(--tint2),.4);border-top:1px solid var(--border);">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <div class="section-title" style="margin:0;">Reviews</div>
-        ${s?`<button onclick="st.cReviewBizId='${b.id}';render()" style="font-size:11px;font-weight:700;color:${HULU};">Write Review</button>`:''}
+        ${s?`<button onclick="st.cReviewBizId='${b.id}';render()" style="font-size:11px;font-weight:700;color:var(--accent);">Write Review</button>`:''}
       </div>
       ${st.cReviewBizId===b.id?`<div class="panel" style="margin-top:12px;">
-        <h5 style="font-size:11px;font-weight:700;color:#e4e4e7;margin:0 0 8px;">Rate your experience</h5>
-        <div style="display:flex;gap:6px;margin-bottom:10px;">${[1,2,3,4,5].map(n=>`<button onclick="st.cReviewRating=${n};render()" style="font-size:22px;color:${n<=st.cReviewRating?'#fbbf24':'#3f3f46'};">★</button>`).join('')}</div>
+        <h5 style="font-size:11px;font-weight:700;color:var(--soft);margin:0 0 8px;">Rate your experience</h5>
+        <div style="display:flex;gap:6px;margin-bottom:10px;">${[1,2,3,4,5].map(n=>`<button onclick="st.cReviewRating=${n};render()" style="font-size:22px;color:${n<=st.cReviewRating?'var(--amber)':'var(--line)'};">★</button>`).join('')}</div>
         <textarea rows="3" data-f="review-text" placeholder="Your honest feedback..." oninput="st.cReviewText=this.value">${esc(st.cReviewText)}</textarea>
         <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
           <button class="btn-ghost" onclick="st.cReviewBizId=null;st.cReviewText='';render()">Cancel</button>
@@ -1818,35 +1860,35 @@ function renderItemDetail(){
         ontouchend="galTouchEnd('${galKey}',${photos.length},event)">
         <img src="${esc(photos[curIdx])}" style="width:100%;height:100%;object-fit:cover;" onclick="openLightbox(${JSON.stringify(photos).replace(/"/g,'&quot;')},${curIdx})">
         ${photos.length>1?`
-          <button onclick="itemGalleryPrev('${galKey}',${photos.length},event)" style="position:absolute;left:8px;top:50%;transform:translateY(-50%);background:rgba(0,0,0,0.55);border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;color:#fff;z-index:2;">‹</button>
-          <button onclick="itemGalleryNext('${galKey}',${photos.length},event)" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:rgba(0,0,0,0.55);border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;color:#fff;z-index:2;">›</button>
+          <button onclick="itemGalleryPrev('${galKey}',${photos.length},event)" style="position:absolute;left:8px;top:50%;transform:translateY(-50%);background:rgba(0,0,0,0.55);border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;color:var(--strong);z-index:2;">‹</button>
+          <button onclick="itemGalleryNext('${galKey}',${photos.length},event)" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:rgba(0,0,0,0.55);border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;color:var(--strong);z-index:2;">›</button>
           <div class="gallery-dots" style="bottom:10px;">${photos.map((_,i)=>`<div class="gallery-dot${i===curIdx?' active':''}"></div>`).join('')}</div>
         `:''}
-      </div>`:`<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:60px;background:#27272a;">${item.emoji||item.image||'📦'}</div>`}
+      </div>`:`<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:60px;background:var(--chip);">${item.emoji||item.image||'📦'}</div>`}
       <div class="cover-gradient"></div>
       <div class="cover-top"><button class="circle-btn" onclick="closeItemDetail()">${I.back}</button></div>
     </div>
     <div class="section">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:6px;">
-        <h2 style="font-size:18px;font-weight:900;color:#fff;margin:0;">${esc(item.name)}</h2>
-        <span style="font-size:16px;font-weight:900;color:${HULU};flex-shrink:0;">₹${item.price}</span>
+        <h2 style="font-size:18px;font-weight:900;color:var(--strong);margin:0;">${esc(item.name)}</h2>
+        <span style="font-size:16px;font-weight:900;color:var(--accent);flex-shrink:0;">₹${item.price}</span>
       </div>
-      <p style="font-size:11px;color:var(--muted2);margin:0 0 10px;">at <strong style="color:#d4d4d8;">${esc(b.name)}</strong></p>
-      ${avgRating!==null?`<div style="display:flex;align-items:center;gap:6px;margin-bottom:10px;">${starsHtml(Math.round(avgRating))}<span style="font-size:11px;font-weight:700;color:#d4d4d8;">${avgRating.toFixed(1)} (${reviews.length} review${reviews.length>1?'s':''})</span></div>`:''}
+      <p style="font-size:11px;color:var(--muted2);margin:0 0 10px;">at <strong style="color:var(--soft);">${esc(b.name)}</strong></p>
+      ${avgRating!==null?`<div style="display:flex;align-items:center;gap:6px;margin-bottom:10px;">${starsHtml(Math.round(avgRating))}<span style="font-size:11px;font-weight:700;color:var(--soft);">${avgRating.toFixed(1)} (${reviews.length} review${reviews.length>1?'s':''})</span></div>`:''}
       <div class="dur-pill" style="display:inline-block;margin-bottom:10px;">${isProduct?`Stock: ${item.stock}`:esc(item.duration||'45 mins')}</div>
       <div class="panel">
         <div class="panel-title" style="margin-bottom:6px;">Description</div>
-        <p style="font-size:12px;color:#d4d4d8;line-height:1.6;margin:0;font-weight:500;">${esc(item.desc||'No description provided.')}</p>
+        <p style="font-size:12px;color:var(--soft);line-height:1.6;margin:0;font-weight:500;">${esc(item.desc||'No description provided.')}</p>
       </div>
       ${isProduct?`
         ${s?`<div class="panel">
           <div style="display:flex;justify-content:space-between;align-items:center;">
-            <span style="font-size:12px;font-weight:700;color:#d4d4d8;">Quantity</span>
+            <span style="font-size:12px;font-weight:700;color:var(--soft);">Quantity</span>
             <div class="qty-box"><button onclick="qtyChange('${b.id}','${item.id}',-1,${item.stock??999})">${I.minus}</button><span>${qty}</span><button onclick="qtyChange('${b.id}','${item.id}',1,${item.stock??999})">${I.plus}</button></div>
           </div>
           ${qty>0?`<div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding-top:12px;border-top:1px solid var(--border);">
             <span style="font-size:11px;color:var(--muted2);font-weight:600;">${qty} × ₹${item.price}</span>
-            <span style="font-size:15px;font-weight:900;color:#fff;">₹${item.price*qty}</span>
+            <span style="font-size:15px;font-weight:900;color:var(--strong);">₹${item.price*qty}</span>
           </div>
           <button class="btn-green" style="width:100%;margin-top:12px;display:flex;align-items:center;justify-content:center;gap:6px;" onclick="st.cItemDetail=null;st.cBizId=null;st.cTab='cart';render()">${I.bag} View Cart</button>`:''}
         </div>`:`<div class="empty-state" style="padding:14px;">Log in to add to cart.</div>`}
@@ -1855,11 +1897,11 @@ function renderItemDetail(){
       `}
       <div style="display:flex;justify-content:space-between;align-items:center;margin:18px 0 10px;">
         <div class="section-title" style="margin:0;">Reviews</div>
-        ${s?`<button onclick="st.cReviewItemId='${item.id}';render()" style="font-size:11px;font-weight:700;color:${HULU};">Write Review</button>`:''}
+        ${s?`<button onclick="st.cReviewItemId='${item.id}';render()" style="font-size:11px;font-weight:700;color:var(--accent);">Write Review</button>`:''}
       </div>
       ${st.cReviewItemId===item.id?`<div class="panel">
-        <h5 style="font-size:11px;font-weight:700;color:#e4e4e7;margin:0 0 8px;">Rate this ${isProduct?'product':'service'}</h5>
-        <div style="display:flex;gap:6px;margin-bottom:10px;">${[1,2,3,4,5].map(n=>`<button onclick="st.cReviewRating=${n};render()" style="font-size:22px;color:${n<=st.cReviewRating?'#fbbf24':'#3f3f46'};">★</button>`).join('')}</div>
+        <h5 style="font-size:11px;font-weight:700;color:var(--soft);margin:0 0 8px;">Rate this ${isProduct?'product':'service'}</h5>
+        <div style="display:flex;gap:6px;margin-bottom:10px;">${[1,2,3,4,5].map(n=>`<button onclick="st.cReviewRating=${n};render()" style="font-size:22px;color:${n<=st.cReviewRating?'var(--amber)':'var(--line)'};">★</button>`).join('')}</div>
         <textarea rows="3" data-f="item-review-text" placeholder="Your honest feedback..." oninput="st.cReviewText=this.value">${esc(st.cReviewText)}</textarea>
         <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
           <button class="btn-ghost" onclick="st.cReviewItemId=null;st.cReviewText='';render()">Cancel</button>
@@ -1890,8 +1932,8 @@ function renderSearch(){
     </div>
     ${!q?`<div class="empty-state">Type to search.</div>`:''}
     ${bizsMatch.length?`<div class="section-title">Businesses</div>${bizsMatch.map(b=>`<div class="biz-row" onclick="st.cBizId='${b.id}';st.cTab='home';render()"><div class="thumb">${thumbImgHtml(b)}</div><div class="info"><h4>${esc(b.name)}</h4><p class="sub">${esc(b.category)}</p></div>${I.chevron}</div>`).join('')}`:''}
-    ${prodsMatch.length?`<div class="section-title">Products</div>${prodsMatch.map(p=>{const ph=p.photos&&p.photos.length?p.photos[0]:null;return`<div class="biz-row" onclick="st.cBizId='${p.biz.id}';st.cHighlight='${p.id}';st.cTab='home';render()"><span style="font-size:18px;">${ph?`<img src="${esc(ph)}" style="width:32px;height:32px;object-fit:cover;border-radius:6px;">`:esc(p.emoji||p.image||'📦')}</span><div class="info"><h4>${esc(p.name)}</h4><p class="sub">at <strong>${esc(p.biz.name)}</strong></p></div><span style="font-weight:800;color:${HULU};font-size:12px;">₹${p.price}</span></div>`;}).join('')}`:''}
-    ${svcsMatch.length?`<div class="section-title">Services</div>${svcsMatch.map(s=>`<div class="biz-row" onclick="st.cBizId='${s.biz.id}';st.cHighlight='${s.id}';st.cTab='home';render()"><span style="font-size:18px;">⚡</span><div class="info"><h4>${esc(s.name)}</h4><p class="sub">by <strong>${esc(s.biz.name)}</strong></p></div><span style="font-weight:800;color:${HULU};font-size:12px;">₹${s.price}</span></div>`).join('')}`:''}
+    ${prodsMatch.length?`<div class="section-title">Products</div>${prodsMatch.map(p=>{const ph=p.photos&&p.photos.length?p.photos[0]:null;return`<div class="biz-row" onclick="st.cBizId='${p.biz.id}';st.cHighlight='${p.id}';st.cTab='home';render()"><span style="font-size:18px;">${ph?`<img src="${esc(ph)}" style="width:32px;height:32px;object-fit:cover;border-radius:6px;">`:esc(p.emoji||p.image||'📦')}</span><div class="info"><h4>${esc(p.name)}</h4><p class="sub">at <strong>${esc(p.biz.name)}</strong></p></div><span style="font-weight:800;color:var(--accent);font-size:12px;">₹${p.price}</span></div>`;}).join('')}`:''}
+    ${svcsMatch.length?`<div class="section-title">Services</div>${svcsMatch.map(s=>`<div class="biz-row" onclick="st.cBizId='${s.biz.id}';st.cHighlight='${s.id}';st.cTab='home';render()"><span style="font-size:18px;">⚡</span><div class="info"><h4>${esc(s.name)}</h4><p class="sub">by <strong>${esc(s.biz.name)}</strong></p></div><span style="font-weight:800;color:var(--accent);font-size:12px;">₹${s.price}</span></div>`).join('')}`:''}
     ${q&&!bizsMatch.length&&!prodsMatch.length&&!svcsMatch.length?`<div class="empty-state">No results for "${esc(q)}"</div>`:''}
   </div>`;
 }
@@ -1912,7 +1954,7 @@ function renderCart(){
       return`<div class="catalog-row">
         <div style="display:flex;align-items:center;gap:8px;">
           <span style="font-size:16px;">${ph?`<img src="${esc(ph)}" style="width:32px;height:32px;object-fit:cover;border-radius:6px;">`:esc(item.emoji||item.image||'📦')}</span>
-          <div><p style="font-weight:700;color:#f4f4f5;margin:0;font-size:11px;">${esc(item.name)}</p><span class="small-muted">₹${item.price} each</span></div>
+          <div><p style="font-weight:700;color:var(--text);margin:0;font-size:11px;">${esc(item.name)}</p><span class="small-muted">₹${item.price} each</span></div>
         </div>
         <div class="qty-box"><button onclick="qtyChange('${bid}','${item.id}',-1,${item.stock??999})">${I.minus}</button><span>${qty}</span><button onclick="qtyChange('${bid}','${item.id}',1,${item.stock??999})">${I.plus}</button></div>
       </div>`;
@@ -1921,19 +1963,19 @@ function renderCart(){
     grand+=sub+fee;
     return`<div class="panel" style="margin-bottom:14px;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-        <button onclick="st.cBizId='${bid}';render()" style="font-size:12px;font-weight:800;color:#fff;display:flex;align-items:center;gap:5px;">${esc(biz.name)} ${I.chevron}</button>
-        <span style="font-size:11px;font-weight:800;color:${HULU};">₹${sub+fee}</span>
+        <button onclick="st.cBizId='${bid}';render()" style="font-size:12px;font-weight:800;color:var(--strong);display:flex;align-items:center;gap:5px;">${esc(biz.name)} ${I.chevron}</button>
+        <span style="font-size:11px;font-weight:800;color:var(--accent);">₹${sub+fee}</span>
       </div>
       ${items}
       ${biz.deliveryEnabled?`<div class="flex-gap" style="margin:10px 0 0;">
-        <button onclick="setFulfillment('${bid}','pickup')" style="flex:1;padding:8px;border-radius:8px;font-size:10px;font-weight:700;border:1px solid ${fulfillment==='pickup'?HULU:'#27272a'};background:${fulfillment==='pickup'?'var(--green-dim2)':'#27272a'};color:${fulfillment==='pickup'?HULU:'#d4d4d8'};">Self Pickup</button>
-        <button onclick="setFulfillment('${bid}','delivery')" style="flex:1;padding:8px;border-radius:8px;font-size:10px;font-weight:700;border:1px solid ${fulfillment==='delivery'?HULU:'#27272a'};background:${fulfillment==='delivery'?'var(--green-dim2)':'#27272a'};color:${fulfillment==='delivery'?HULU:'#d4d4d8'};">Delivery +₹${biz.deliveryFee}</button>
+        <button onclick="setFulfillment('${bid}','pickup')" style="flex:1;padding:8px;border-radius:8px;font-size:10px;font-weight:700;border:1px solid ${fulfillment==='pickup'?HULU:'var(--chip)'};background:${fulfillment==='pickup'?'var(--green-dim2)':'var(--chip)'};color:${fulfillment==='pickup'?'var(--accent)':'var(--soft)'};">Self Pickup</button>
+        <button onclick="setFulfillment('${bid}','delivery')" style="flex:1;padding:8px;border-radius:8px;font-size:10px;font-weight:700;border:1px solid ${fulfillment==='delivery'?HULU:'var(--chip)'};background:${fulfillment==='delivery'?'var(--green-dim2)':'var(--chip)'};color:${fulfillment==='delivery'?'var(--accent)':'var(--soft)'};">Delivery +₹${biz.deliveryFee}</button>
       </div>`:`<div class="small-muted" style="margin-top:8px;font-weight:600;">Self-pickup only</div>`}
     </div>`;
   }).join('');
   const needAddr=bizIds.some(bid=>{const b=getBiz(bid);return b&&b.deliveryEnabled&&s.cartFulfillment[bid]==='delivery';});
   return`<div class="section">
-    <h2 style="font-size:18px;font-weight:900;color:#fff;margin:0 0 14px;">My Cart</h2>
+    <h2 style="font-size:18px;font-weight:900;color:var(--strong);margin:0 0 14px;">My Cart</h2>
     ${!bizIds.length?`<div class="empty-state">${I.bag}<br><br>Cart is empty.</div>`:`
     ${rows}
     ${needAddr?`<div class="panel">
@@ -1943,7 +1985,7 @@ function renderCart(){
       <div class="field" style="margin-bottom:0;"><label class="flbl">Notes</label><input class="form-input" data-f="d-notes" placeholder="e.g. Ring bell twice" value="${esc(s.deliveryAddress.notes)}" oninput="cSession().deliveryAddress.notes=this.value"></div>
     </div>`:''}
     <div class="panel" style="margin-bottom:0;">
-      <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:900;color:#fff;margin-bottom:12px;"><span>Total</span><span>₹${grand}</span></div>
+      <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:900;color:var(--strong);margin-bottom:12px;"><span>Total</span><span>₹${grand}</span></div>
       <button class="btn-green" style="width:100%;${st.cCheckoutBusy?'opacity:.6;':''}" ${st.cCheckoutBusy?'disabled':''} onclick="checkout()">${st.cCheckoutBusy?'Placing Order…':'Place Order'}</button>
     </div>`}
   </div>`;
@@ -1954,43 +1996,43 @@ function renderOrders(){
   const myRes=db.reservations.filter(r=>r.customerEmail===s?.user.email);
   const myBook=db.bookings.filter(b=>b.customerEmail===s?.user.email);
   return`<div class="section">
-    <h2 style="font-size:18px;font-weight:900;color:#fff;margin:0 0 14px;">My Orders</h2>
+    <h2 style="font-size:18px;font-weight:900;color:var(--strong);margin:0 0 14px;">My Orders</h2>
     <div class="section-title" style="margin-top:0;">Product Orders</div>
     ${!myRes.length?`<div class="empty-state" style="padding:24px;">No orders yet.</div>`:''}
     ${myRes.map(res=>{
       const isDel=res.fulfillment==='delivery';
       return`<div class="order-card ${st.cHighlightOrder===res.id?'expanded':''}" data-order="${res.id}">
         <div class="top"><div>
-          <h4 style="font-size:12px;font-weight:800;color:#fff;margin:0;">${esc(res.bizName)} <span style="font-size:8px;font-weight:800;padding:2px 6px;border-radius:5px;background:${isDel?'rgba(59,130,246,0.15)':'var(--green-dim2)'};color:${isDel?'#60a5fa':HULU};">${isDel?'Delivery':'Pickup'}</span></h4>
+          <h4 style="font-size:12px;font-weight:800;color:var(--strong);margin:0;">${esc(res.bizName)} <span style="font-size:8px;font-weight:800;padding:2px 6px;border-radius:5px;background:${isDel?'rgba(59,130,246,0.15)':'var(--green-dim2)'};color:${isDel?'var(--blue)':'var(--accent)'};">${isDel?'Delivery':'Pickup'}</span></h4>
           <span class="small-muted">${new Date(res.timestamp).toLocaleDateString()}</span></div>
           <div style="display:flex;align-items:center;gap:6px;">
             <span class="pill ${pillClass(res.status)}">${esc(res.status)}</span>
-            <button onclick="printInvoice('${res.id}','reservation')" style="padding:5px;border-radius:8px;background:#27272a;color:#d4d4d8;" title="Print Invoice">${I.print}</button>
+            <button onclick="printInvoice('${res.id}','reservation')" style="padding:5px;border-radius:8px;background:var(--chip);color:var(--soft);" title="Print Invoice">${I.print}</button>
           </div>
         </div>
         <div class="item-summary">
-          ${res.items.map(i=>`<div class="li"><span>${esc(i.name)} x${i.qty}</span><span>₹${i.price*i.qty}</span></div>`).join('')}
+          ${orderItemsBig(res.items)}
           ${isDel&&res.deliveryFee?`<div class="li"><span>Delivery</span><span>₹${res.deliveryFee}</span></div>`:''}
-          <div class="li" style="border-top:1px solid #3f3f46;padding-top:6px;margin-top:4px;font-weight:800;color:#f4f4f5;"><span>Total</span><span>₹${res.total}</span></div>
+          <div class="li" style="border-top:1px solid var(--line);padding-top:6px;margin-top:4px;font-weight:800;color:var(--text);"><span>Total</span><span>₹${res.total}</span></div>
         </div>
-        <div class="code-box"><div><span style="font-size:9px;font-weight:700;color:${isDel?'#60a5fa':HULU};display:block;text-transform:uppercase;">${isDel?'Show at doorstep':'Show to merchant'}</span><code>${esc(res.code)}</code></div></div>
+        <div class="code-box"><div><span style="font-size:9px;font-weight:700;color:${isDel?'var(--blue)':'var(--accent)'};display:block;text-transform:uppercase;">${isDel?'Show at doorstep':'Show to merchant'}</span><code>${esc(res.code)}</code></div></div>
         ${cancelButton('order',res)}
       </div>`;
     }).join('')}
     <div class="section-title">Service Bookings</div>
     ${!myBook.length?`<div class="empty-state" style="padding:24px;">No bookings yet.</div>`:''}
     ${myBook.map(bk=>`<div class="order-card ${st.cHighlightOrder===bk.id?'expanded':''}" data-order="${bk.id}">
-      <div class="top"><div><h4 style="font-size:12px;font-weight:800;color:#fff;margin:0;">${esc(bk.bizName)}</h4><p style="font-size:11px;font-weight:700;color:#d4d4d8;margin:2px 0 0;">${esc(bk.svcName)}</p></div>
+      <div class="top"><div><h4 style="font-size:12px;font-weight:800;color:var(--strong);margin:0;">${esc(bk.bizName)}</h4><p style="font-size:11px;font-weight:700;color:var(--soft);margin:2px 0 0;">${esc(bk.svcName)}</p></div>
         <div style="display:flex;align-items:center;gap:6px;">
           <span class="pill ${pillClass(bk.status)}">${esc(bk.status)}</span>
-          <button onclick="printInvoice('${bk.id}','booking')" style="padding:5px;border-radius:8px;background:#27272a;color:#d4d4d8;" title="Print Invoice">${I.print}</button>
+          <button onclick="printInvoice('${bk.id}','booking')" style="padding:5px;border-radius:8px;background:var(--chip);color:var(--soft);" title="Print Invoice">${I.print}</button>
         </div>
       </div>
       <div class="item-summary">
-        <div class="li"><span>${I.calendar} Date</span><strong style="color:#f4f4f5;">${esc(bk.date)}</strong></div>
-        <div class="li"><span>${I.clock} Time</span><strong style="color:#f4f4f5;">${esc(bk.time)}</strong></div>
+        <div class="li"><span>${I.calendar} Date</span><strong style="color:var(--text);">${esc(bk.date)}</strong></div>
+        <div class="li"><span>${I.clock} Time</span><strong style="color:var(--text);">${esc(bk.time)}</strong></div>
       </div>
-      <div class="code-box"><div><span style="font-size:9px;font-weight:700;color:#60a5fa;display:block;text-transform:uppercase;">Show to provider</span><code>${esc(bk.code)}</code></div></div>
+      <div class="code-box"><div><span style="font-size:9px;font-weight:700;color:var(--blue);display:block;text-transform:uppercase;">Show to provider</span><code>${esc(bk.code)}</code></div></div>
       ${cancelButton('booking',bk)}
     </div>`).join('')}
   </div>`;
@@ -1999,7 +2041,7 @@ function renderOrders(){
 function renderFavs(){
   const s=cSession();const favs=s?.favorites||[];
   return`<div class="section">
-    <h2 style="font-size:18px;font-weight:900;color:#fff;margin:0 0 14px;">Favorites</h2>
+    <h2 style="font-size:18px;font-weight:900;color:var(--strong);margin:0 0 14px;">Favorites</h2>
     ${!favs.length?`<div class="empty-state">${I.heart}<br><br>No favorites saved yet.</div>`:''}
     ${favs.map(fav=>{const b=getBiz(fav.id);if(!b)return'';return`<div class="biz-row" onclick="st.cBizId='${fav.id}';render()"><div class="thumb">${thumbImgHtml(b)}</div><div class="info"><h4>${esc(fav.name)}</h4><p class="sub">${esc(b.category)}</p></div>${I.chevron}</div>`;}).join('')}
   </div>`;
@@ -2009,21 +2051,21 @@ function renderCustProfile(){
   const s=cSession();if(!s)return'';const p=s.user;
   return`<div class="section">
     <div class="panel" style="display:flex;align-items:center;gap:14px;">
-      <div style="width:56px;height:56px;border-radius:999px;background:var(--green-dim2);color:${HULU};display:flex;align-items:center;justify-content:center;font-weight:900;font-size:22px;flex-shrink:0;">${esc(p.name.charAt(0))}</div>
-      <div><strong style="color:#fff;font-size:15px;display:block;">${esc(p.name)}</strong><span class="small-muted">${esc(p.email)}</span><br><span class="badge-vip" style="display:inline-block;margin-top:4px;">Customer</span></div>
+      <div style="width:56px;height:56px;border-radius:999px;background:var(--green-dim2);color:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:22px;flex-shrink:0;">${esc(p.name.charAt(0))}</div>
+      <div><strong style="color:var(--strong);font-size:15px;display:block;">${esc(p.name)}</strong><span class="small-muted">${esc(p.email)}</span><br><span class="badge-vip" style="display:inline-block;margin-top:4px;">Customer</span></div>
     </div>
     <div class="grid2" style="margin-bottom:16px;">
-      <button class="stat-card" onclick="st.cTab='orders';render()"><span class="lbl">My Orders</span><span class="val" style="color:${HULU};">${db.reservations.filter(r=>r.customerEmail===p.email).length+db.bookings.filter(b=>b.customerEmail===p.email).length}</span></button>
+      <button class="stat-card" onclick="st.cTab='orders';render()"><span class="lbl">My Orders</span><span class="val" style="color:var(--accent);">${db.reservations.filter(r=>r.customerEmail===p.email).length+db.bookings.filter(b=>b.customerEmail===p.email).length}</span></button>
       <button class="stat-card" onclick="st.cTab='favorites';render()"><span class="lbl">Favorites</span><span class="val">${s.favorites.length}</span></button>
     </div>
     <div class="panel">
       <div class="panel-title">Personal Info</div>
-      <div class="catalog-row"><span class="small-muted">Name</span><span style="color:#f4f4f5;font-weight:700;">${esc(p.name)}</span></div>
-      <div class="catalog-row"><span class="small-muted">Email</span><span style="color:#f4f4f5;font-weight:700;">${esc(p.email)}</span></div>
-      <div class="catalog-row"><span class="small-muted">Mobile</span><span style="color:#f4f4f5;font-weight:700;">${esc(p.mobile||'—')}</span></div>
+      <div class="catalog-row"><span class="small-muted">Name</span><span style="color:var(--text);font-weight:700;">${esc(p.name)}</span></div>
+      <div class="catalog-row"><span class="small-muted">Email</span><span style="color:var(--text);font-weight:700;">${esc(p.email)}</span></div>
+      <div class="catalog-row"><span class="small-muted">Mobile</span><span style="color:var(--text);font-weight:700;">${esc(p.mobile||'—')}</span></div>
     </div>
-    ${pushButton()}${installAppButton()}
-    <button class="btn-ghost" style="width:100%;color:#fb7185;background:rgba(244,63,94,0.1);" onclick="logout()">Log Out</button>
+    ${settingsPanel()}${pushButton()}${installAppButton()}
+    <button class="btn-ghost" style="width:100%;color:var(--rose);background:rgba(244,63,94,0.1);" onclick="logout()">Log Out</button>
   </div>`;
 }
 
@@ -2048,18 +2090,18 @@ function renderOwnerDashboard(ob,myBiz,s){
   const todaySales=sum(myRes.filter(r=>localDate(new Date(r.timestamp))===today),myBook.filter(b=>b.date===today));
   const fresh=myRes.filter(r=>r.status==='Pending').length+myBook.filter(b=>b.status==='Requested').length;
   const low=myBiz.flatMap(b=>b.items.filter(i=>i.stock!=null&&i.stock<=5).map(i=>({...i,biz:b})));
-  if(!myBiz.length)return`<div class="section"><div class="empty-state">No businesses yet.<br><button onclick="st.oTab='businesses';st.oShowAddBiz=true;render()" style="color:${HULU};font-weight:800;font-size:12px;margin-top:8px;">${I.plus} Register your first business</button></div></div>`;
+  if(!myBiz.length)return`<div class="section"><div class="empty-state">No businesses yet.<br><button onclick="st.oTab='businesses';st.oShowAddBiz=true;render()" style="color:var(--accent);font-weight:800;font-size:12px;margin-top:8px;">${I.plus} Register your first business</button></div></div>`;
   return`<div class="section">
     <div class="grid2" style="margin-bottom:16px;">
-      <div class="stat-card"><span class="lbl">Today's Sales</span><span class="val" style="color:${HULU};">₹${todaySales}</span></div>
-      <button class="stat-card" onclick="st.oTab='orders';render()"><span class="lbl">New Orders</span><span class="val" style="color:#fbbf24;">${fresh}</span></button>
+      <div class="stat-card"><span class="lbl">Today's Sales</span><span class="val" style="color:var(--accent);">₹${todaySales}</span></div>
+      <button class="stat-card" onclick="st.oTab='orders';render()"><span class="lbl">New Orders</span><span class="val" style="color:var(--amber);">${fresh}</span></button>
       <div class="stat-card"><span class="lbl">Total Revenue</span><span class="val">₹${sum(myRes,myBook)}</span></div>
       <div class="stat-card"><span class="lbl">Total Orders</span><span class="val">${myRes.length+myBook.length}</span></div>
     </div>
     <div class="panel" style="margin-bottom:0;">
       <div class="panel-title">Low Stock</div>
       ${low.length?low.map(i=>`<div class="catalog-row" style="cursor:pointer;" onclick="oSession().activeBizId='${i.biz.id}';st.oTab='products';render()">
-        <div><strong style="color:#f4f4f5;display:block;">${esc(i.name)}</strong><span class="small-muted">${esc(i.biz.name)}</span></div>
+        <div><strong style="color:var(--text);display:block;">${esc(i.name)}</strong><span class="small-muted">${esc(i.biz.name)}</span></div>
         <span class="pill ${i.stock===0?'rose':'amber'}">${i.stock===0?'Out of stock':i.stock+' left'}</span></div>`).join(''):`<div class="small-muted" style="text-align:center;padding:12px;">Everything is well stocked.</div>`}
     </div>
   </div>`;
@@ -2077,28 +2119,28 @@ function renderOwnerBusinesses(ob,myBiz,s){
     <div class="panel">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
         <span class="small-muted" style="text-transform:uppercase;font-weight:700;">Managing</span>
-        <button onclick="st.oShowAddBiz=true;render()" style="font-size:11px;font-weight:700;color:${HULU};display:flex;align-items:center;gap:3px;">${I.plus} Add Business</button>
+        <button onclick="st.oShowAddBiz=true;render()" style="font-size:11px;font-weight:700;color:var(--accent);display:flex;align-items:center;gap:3px;">${I.plus} Add Business</button>
       </div>
       ${myBiz.length?`<select class="form-input" onchange="oSession().activeBizId=this.value;st.oVerifyResult=null;st.oVerifyError=null;st.oVerifyCode='';render()">
         ${myBiz.map(b=>`<option value="${b.id}" ${b.id===s.activeBizId?'selected':''}>${esc(b.name)} (${b.type.toUpperCase()})</option>`).join('')}
       </select>
-      ${ob?`<label class="upload-box" style="height:56px;margin-top:10px;display:flex;align-items:center;gap:10px;justify-content:flex-start;padding:8px;border-style:solid;background:rgba(39,39,42,.4);">
-        <div style="width:40px;height:40px;border-radius:8px;overflow:hidden;background:#27272a;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:18px;">
+      ${ob?`<label class="upload-box" style="height:56px;margin-top:10px;display:flex;align-items:center;gap:10px;justify-content:flex-start;padding:8px;border-style:solid;background:rgba(var(--tint),.4);">
+        <div style="width:40px;height:40px;border-radius:8px;overflow:hidden;background:var(--chip);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:18px;">
           ${ob.coverImage?`<img src="${esc(ob.coverImage)}" style="width:100%;height:100%;object-fit:cover;" onerror="this.style.display='none'">`:esc(ob.coverEmoji||'🏪')}
         </div>
-        <span style="font-size:11px;font-weight:700;color:#d4d4d8;">Tap to change cover photo</span>
+        <span style="font-size:11px;font-weight:700;color:var(--soft);">Tap to change cover photo</span>
         <input type="file" accept="image/*" onchange="readFileCover(this.files[0],d=>updateCover('${ob.id}',d))">
       </label>
       <div class="flex-gap" style="margin-top:10px;">
-        <button onclick="openEditBiz()" style="flex:1;padding:8px;border-radius:8px;font-size:11px;font-weight:700;background:#27272a;color:#d4d4d8;display:flex;align-items:center;justify-content:center;gap:5px;">${I.edit} Edit</button>
-        <button onclick="st.showDeleteBizConfirm=true;render()" style="flex:1;padding:8px;border-radius:8px;font-size:11px;font-weight:700;background:rgba(244,63,94,0.1);color:#fb7185;border:1px solid rgba(244,63,94,0.2);display:flex;align-items:center;justify-content:center;gap:5px;">${I.trash} Delete</button>
+        <button onclick="openEditBiz()" style="flex:1;padding:8px;border-radius:8px;font-size:11px;font-weight:700;background:var(--chip);color:var(--soft);display:flex;align-items:center;justify-content:center;gap:5px;">${I.edit} Edit</button>
+        <button onclick="st.showDeleteBizConfirm=true;render()" style="flex:1;padding:8px;border-radius:8px;font-size:11px;font-weight:700;background:rgba(244,63,94,0.1);color:var(--rose);border:1px solid rgba(244,63,94,0.2);display:flex;align-items:center;justify-content:center;gap:5px;">${I.trash} Delete</button>
       </div>`:''}`:
-      `<div class="empty-state" style="padding:28px 0;">No businesses yet.<br><button onclick="st.oShowAddBiz=true;render()" style="color:${HULU};font-weight:800;font-size:12px;margin-top:8px;">${I.plus} Register your first business</button></div>`}
+      `<div class="empty-state" style="padding:28px 0;">No businesses yet.<br><button onclick="st.oShowAddBiz=true;render()" style="color:var(--accent);font-weight:800;font-size:12px;margin-top:8px;">${I.plus} Register your first business</button></div>`}
     </div>
     ${myBiz.length?`<div class="panel" style="margin-bottom:0;">
       <div class="panel-title">Open / Closed</div>
       ${myBiz.map(b=>`<div class="catalog-row">
-        <div style="min-width:0;"><strong style="color:#f4f4f5;display:block;">${esc(b.name)}</strong><span class="small-muted">${esc(b.category)} • ${esc(b.status)}</span></div>
+        <div style="min-width:0;"><strong style="color:var(--text);display:block;">${esc(b.name)}</strong><span class="small-muted">${esc(b.category)} • ${esc(b.status)}</span></div>
         <button class="pill ${b.status==='Open'?'green':'rose'}" style="padding:8px 14px;" onclick="toggleShopOpen('${b.id}')">${b.status==='Open'?'Open':'Closed'}</button>
       </div>`).join('')}
     </div>`:''}
@@ -2106,12 +2148,12 @@ function renderOwnerBusinesses(ob,myBiz,s){
 }
 
 function renderOwnerProducts(ob,myBiz,s){
-  if(!ob)return`<div class="section"><div class="empty-state">Register a business first.<br><button onclick="st.oTab='businesses';render()" style="color:${HULU};font-weight:800;font-size:12px;margin-top:8px;">Go to Businesses</button></div></div>`;
+  if(!ob)return`<div class="section"><div class="empty-state">Register a business first.<br><button onclick="st.oTab='businesses';render()" style="color:var(--accent);font-weight:800;font-size:12px;margin-top:8px;">Go to Businesses</button></div></div>`;
   return`<div class="section">
     ${myBiz.length>1?`<div class="field"><select class="form-input" onchange="oSession().activeBizId=this.value;render()">${myBiz.map(b=>`<option value="${b.id}" ${b.id===s.activeBizId?'selected':''}>${esc(b.name)}</option>`).join('')}</select></div>`:''}
     <div class="panel" style="margin-bottom:0;">
       <div class="panel-title"><span>Catalog — ${ob?esc(ob.name):'—'}</span>
-        <button ${!ob?'disabled style="opacity:.4;"':''} onclick="st.newItem={type:'${ob?.type==='products'?'product':'service'}',name:'',price:'',detail:'',emoji:'📦',photos:[],desc:'',editId:null};st.oShowAddItem=true;render()" style="font-size:11px;font-weight:700;color:${HULU};display:flex;align-items:center;gap:3px;">${I.plus} Add</button>
+        <button ${!ob?'disabled style="opacity:.4;"':''} onclick="st.newItem={type:'${ob?.type==='products'?'product':'service'}',name:'',price:'',detail:'',emoji:'📦',photos:[],desc:'',editId:null};st.oShowAddItem=true;render()" style="font-size:11px;font-weight:700;color:var(--accent);display:flex;align-items:center;gap:3px;">${I.plus} Add</button>
       </div>
       ${!ob?`<div class="empty-state" style="padding:24px;">Register a business first.</div>`
        :!ob.items.length?`<div class="empty-state" style="padding:24px;">No items yet. Tap + to add.</div>`
@@ -2119,15 +2161,15 @@ function renderOwnerProducts(ob,myBiz,s){
          const ph=item.photos&&item.photos.length?item.photos[0]:null;
          return`<div class="catalog-row">
           <div style="display:flex;align-items:center;gap:8px;">
-            <div style="width:32px;height:32px;border-radius:6px;overflow:hidden;background:#27272a;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:16px;">
+            <div style="width:32px;height:32px;border-radius:6px;overflow:hidden;background:var(--chip);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:16px;">
               ${ph?`<img src="${esc(ph)}" style="width:100%;height:100%;object-fit:cover;">`:esc(item.emoji||item.image||'🏷️')}
             </div>
-            <div><p style="font-weight:800;color:#f4f4f5;margin:0;">${esc(item.name)}</p>
+            <div><p style="font-weight:800;color:var(--text);margin:0;">${esc(item.name)}</p>
             <span class="small-muted">${item.stock!=null?`Stock: ${item.stock}`:esc(item.duration||'')} ${item.photos&&item.photos.length>1?`• ${item.photos.length} photos`:''}</span></div>
           </div>
-          <div style="display:flex;align-items:center;gap:10px;"><span style="font-weight:800;color:#fff;">₹${item.price}</span>
-            <button onclick="openEditItem('${item.id}')" style="padding:5px;border-radius:8px;background:rgba(39,39,42,0.8);color:#d4d4d8;">${I.edit}</button>
-            <button onclick="delItem('${item.id}')" style="padding:5px;border-radius:8px;background:rgba(244,63,94,0.1);color:#fb7185;">${I.trash}</button>
+          <div style="display:flex;align-items:center;gap:10px;"><span style="font-weight:800;color:var(--strong);">₹${item.price}</span>
+            <button onclick="openEditItem('${item.id}')" style="padding:5px;border-radius:8px;background:rgba(var(--tint),0.8);color:var(--soft);">${I.edit}</button>
+            <button onclick="delItem('${item.id}')" style="padding:5px;border-radius:8px;background:rgba(244,63,94,0.1);color:var(--rose);">${I.trash}</button>
           </div>
         </div>`;
        }).join('')}
@@ -2141,13 +2183,13 @@ function renderOwnerVerify(ob,s){
   const verifyBook=vr?.type==='booking'?db.bookings.find(b=>b.id===vr.id):null;
   return`<div>
     <div class="verify-panel">
-      <h3 style="font-size:12px;font-weight:800;color:#fff;display:flex;align-items:center;gap:6px;margin:0 0 4px;">${I.checkC} Verify Customer Code</h3>
-      <p style="font-size:11px;color:#d4d4d8;margin:0 0 10px;font-weight:600;">Enter the code from the customer's order screen.</p>
+      <h3 style="font-size:12px;font-weight:800;color:var(--strong);display:flex;align-items:center;gap:6px;margin:0 0 4px;">${I.checkC} Verify Customer Code</h3>
+      <p style="font-size:11px;color:var(--soft);margin:0 0 10px;font-weight:600;">Enter the code from the customer's order screen.</p>
       <div class="flex-gap">
         <input class="form-input grow" data-f="verify-code" placeholder="4-digit code" inputmode="numeric" maxlength="4" value="${esc(st.oVerifyCode)}" oninput="st.oVerifyCode=this.value">
         <button class="btn-green" style="padding:9px 16px;" onclick="st.oVerifyCode=document.querySelector('[data-f=verify-code]').value;verifyCode()">Verify</button>
       </div>
-      ${st.oVerifyError?`<div style="color:#fb7185;font-size:11px;font-weight:600;margin-top:10px;">${esc(st.oVerifyError)}</div>`:''}
+      ${st.oVerifyError?`<div style="color:var(--rose);font-size:11px;font-weight:600;margin-top:10px;">${esc(st.oVerifyError)}</div>`:''}
     </div>
     ${verifyRes?renderVerifyRes(verifyRes):''}
     ${verifyBook?renderVerifyBook(verifyBook):''}
@@ -2158,18 +2200,18 @@ function renderVerifyRes(res){
   const isDel=res.fulfillment==='delivery';
   const doneStatus=isDel?'Delivered':'Picked Up';
   const isDone=res.status===doneStatus;
-  const accent=isDel?'#60a5fa':HULU;
+  const accent=isDel?'var(--blue)':'var(--accent)';
   const accentBg=isDel?'rgba(59,130,246,0.15)':'var(--green-dim2)';
   return`<div class="panel">
     <div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding-bottom:8px;margin-bottom:10px;">
-      <div><span class="small-muted" style="font-weight:700;display:block;">ORDER</span><strong style="color:#f4f4f5;">${esc(res.bizName)}</strong>
+      <div><span class="small-muted" style="font-weight:700;display:block;">ORDER</span><strong style="color:var(--text);">${esc(res.bizName)}</strong>
         <span style="font-size:8px;font-weight:800;padding:2px 6px;border-radius:5px;background:${accentBg};color:${accent};text-transform:uppercase;display:inline-block;margin-top:3px;">${isDel?'Delivery':'Pickup'}</span></div>
       <span style="font-family:monospace;background:${accentBg};color:${accent};padding:2px 8px;border-radius:6px;font-weight:800;">${esc(st.oVerifyResult.code)}</span>
     </div>
-    <div style="font-size:11px;color:#d4d4d8;margin-bottom:10px;font-weight:600;">${I.person} ${esc(res.customerName)} ${res.customerPhone?`• ${esc(res.customerPhone)}`:''}</div>
-    ${isDel&&res.deliveryAddress?`<div style="background:rgba(39,39,42,.6);border-radius:8px;padding:8px;margin-bottom:10px;font-size:11px;"><span style="font-size:9px;font-weight:700;color:#60a5fa;text-transform:uppercase;display:block;margin-bottom:2px;">Deliver To</span><p style="margin:0;color:#d4d4d8;font-weight:600;">${esc(res.deliveryAddress.address)}</p><p style="margin:2px 0 0;color:var(--muted2);font-weight:600;">${esc(res.deliveryAddress.phone)}</p></div>`:''}
-    ${res.items.map(i=>`<div style="display:flex;justify-content:space-between;font-size:11px;padding:3px 0;"><span style="color:#d4d4d8;font-weight:600;">${esc(i.name)} x${i.qty}</span><span style="color:#f4f4f5;font-weight:700;">₹${i.price*i.qty}</span></div>`).join('')}
-    <div style="display:flex;justify-content:space-between;border-top:1px solid var(--border);padding-top:8px;margin-top:8px;font-weight:800;color:#f4f4f5;font-size:12px;"><span>Total</span><span>₹${res.total}</span></div>
+    <div style="font-size:11px;color:var(--soft);margin-bottom:10px;font-weight:600;">${I.person} ${esc(res.customerName)} ${res.customerPhone?`• ${esc(res.customerPhone)}`:''}</div>
+    ${isDel&&res.deliveryAddress?`<div style="background:rgba(var(--tint),.6);border-radius:8px;padding:8px;margin-bottom:10px;font-size:11px;"><span style="font-size:9px;font-weight:700;color:var(--blue);text-transform:uppercase;display:block;margin-bottom:2px;">Deliver To</span><p style="margin:0;color:var(--soft);font-weight:600;">${esc(res.deliveryAddress.address)}</p><p style="margin:2px 0 0;color:var(--muted2);font-weight:600;">${esc(res.deliveryAddress.phone)}</p></div>`:''}
+    ${res.items.map(i=>`<div style="display:flex;justify-content:space-between;font-size:11px;padding:3px 0;"><span style="color:var(--soft);font-weight:600;">${esc(i.name)} x${i.qty}</span><span style="color:var(--text);font-weight:700;">₹${i.price*i.qty}</span></div>`).join('')}
+    <div style="display:flex;justify-content:space-between;border-top:1px solid var(--border);padding-top:8px;margin-top:8px;font-weight:800;color:var(--text);font-size:12px;"><span>Total</span><span>₹${res.total}</span></div>
     ${res.status==='Cancelled'?`<div class="small-muted" style="margin-top:10px;">This order was cancelled.</div>`:!isDone?`<button class="btn-green" style="width:100%;margin-top:10px;" onclick="updateResStatus('${res.id}','${doneStatus}',st.oVerifyResult.code)">${isDel?'Confirm Delivered':'Hand Over & Confirm'}</button>`:
     `<div style="text-align:center;font-weight:800;color:${accent};background:${accentBg};border-radius:8px;padding:8px;margin-top:10px;font-size:11px;">✓ ${isDel?'Delivered':'Picked Up'}</div>`}
   </div>`;
@@ -2178,14 +2220,14 @@ function renderVerifyRes(res){
 function renderVerifyBook(bk){
   return`<div class="panel">
     <div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding-bottom:8px;margin-bottom:10px;">
-      <div><span class="small-muted" style="font-weight:700;display:block;">BOOKING</span><strong style="color:#f4f4f5;">${esc(bk.svcName)}</strong></div>
-      <span style="font-family:monospace;background:rgba(59,130,246,0.15);color:#60a5fa;padding:2px 8px;border-radius:6px;font-weight:800;">${esc(st.oVerifyResult.code)}</span>
+      <div><span class="small-muted" style="font-weight:700;display:block;">BOOKING</span><strong style="color:var(--text);">${esc(bk.svcName)}</strong></div>
+      <span style="font-family:monospace;background:rgba(59,130,246,0.15);color:var(--blue);padding:2px 8px;border-radius:6px;font-weight:800;">${esc(st.oVerifyResult.code)}</span>
     </div>
-    <div style="font-size:11px;color:#d4d4d8;margin-bottom:8px;font-weight:600;">${I.person} ${esc(bk.customerName)} ${bk.customerPhone?`• ${esc(bk.customerPhone)}`:''}</div>
-    <div style="font-size:11px;color:#d4d4d8;font-weight:600;">${I.calendar} ${esc(bk.date)} ${I.clock} ${esc(bk.time)}</div>
-    <div style="display:flex;justify-content:space-between;border-top:1px solid var(--border);padding-top:8px;margin-top:8px;font-weight:800;color:#f4f4f5;"><span>Service Fee</span><span>₹${bk.price}</span></div>
+    <div style="font-size:11px;color:var(--soft);margin-bottom:8px;font-weight:600;">${I.person} ${esc(bk.customerName)} ${bk.customerPhone?`• ${esc(bk.customerPhone)}`:''}</div>
+    <div style="font-size:11px;color:var(--soft);font-weight:600;">${I.calendar} ${esc(bk.date)} ${I.clock} ${esc(bk.time)}</div>
+    <div style="display:flex;justify-content:space-between;border-top:1px solid var(--border);padding-top:8px;margin-top:8px;font-weight:800;color:var(--text);"><span>Service Fee</span><span>₹${bk.price}</span></div>
     ${bk.status==='Cancelled'?`<div class="small-muted" style="margin-top:10px;">This booking was cancelled.</div>`:bk.status==='Requested'?`<button class="btn-green" style="width:100%;margin-top:10px;" onclick="updateBookStatus('${bk.id}','Scheduled')">Accept Booking</button>`:bk.status!=='Completed'?`<button class="btn-green" style="width:100%;margin-top:10px;" onclick="updateBookStatus('${bk.id}','Completed',st.oVerifyResult.code)">Mark Completed</button>`:
-    `<div style="text-align:center;font-weight:800;color:${HULU};background:var(--green-dim2);border-radius:8px;padding:8px;margin-top:10px;font-size:11px;">✓ Completed</div>`}
+    `<div style="text-align:center;font-weight:800;color:var(--accent);background:var(--green-dim2);border-radius:8px;padding:8px;margin-top:10px;font-size:11px;">✓ Completed</div>`}
   </div>`;
 }
 
@@ -2195,7 +2237,7 @@ function renderOwnerOrders(ob,myBiz,s){
   const myBook=db.bookings.filter(b=>myBiz.some(bz=>bz.id===b.bizId));
   const activeCount=activeOrderCount(s.user.email);
   return`<div class="section">
-    <h2 style="font-size:18px;font-weight:900;color:#fff;margin:0 0 14px;">Orders${activeCount>0?` <span class="pill amber" style="font-size:10px;vertical-align:middle;">${activeCount} active</span>`:''}</h2>
+    <h2 style="font-size:18px;font-weight:900;color:var(--strong);margin:0 0 14px;">Orders${activeCount>0?` <span class="pill amber" style="font-size:10px;vertical-align:middle;">${activeCount} active</span>`:''}</h2>
     <button class="btn-green" style="width:100%;margin-bottom:14px;padding:13px;display:flex;align-items:center;justify-content:center;gap:6px;" onclick="st.oShowVerify=!st.oShowVerify;st.oVerifyCode='';st.oVerifyResult=null;st.oVerifyError=null;render()">${st.oShowVerify?I.x+' Close':I.checkC+' Verify Code'}</button>
     ${st.oShowVerify?renderOwnerVerify(ob,s):''}
     <div class="section-title" style="margin-top:0;">Product Orders</div>
@@ -2210,7 +2252,7 @@ function renderOwnerOrders(ob,myBiz,s){
 function renderOwnerOrderCard(res){
   const isDel=res.fulfillment==='delivery';
   const isExpanded=st.oExpandedOrderId===res.id;
-  const accent=isDel?'#60a5fa':HULU;
+  const accent=isDel?'var(--blue)':'var(--accent)';
   const accentBg=isDel?'rgba(59,130,246,0.15)':'var(--green-dim2)';
   const showDeliveryGate=st.oDeliveryGateId===res.id;
   const showPickupGate=st.oPickupGateId===res.id;
@@ -2218,45 +2260,45 @@ function renderOwnerOrderCard(res){
     <div class="top">
       <div style="min-width:0;">
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-          <span style="font-size:12px;font-weight:800;color:#fff;">${esc(res.bizName)}</span>
+          <span style="font-size:12px;font-weight:800;color:var(--strong);">${esc(res.bizName)}</span>
           <span style="font-size:8px;font-weight:800;padding:2px 6px;border-radius:5px;background:${accentBg};color:${accent};">${isDel?'Delivery':'Pickup'}</span>
         </div>
-        <div style="font-size:11px;color:#d4d4d8;font-weight:700;margin-top:2px;">${esc(res.customerName)}</div>
+        <div style="font-size:11px;color:var(--soft);font-weight:700;margin-top:2px;">${esc(res.customerName)}</div>
         <div class="small-muted">${new Date(res.timestamp).toLocaleString()}</div>
       </div>
       <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0;">
         <div style="display:flex;gap:6px;align-items:center;">
           <span class="pill ${pillClass(res.status)}">${esc(res.status)}</span>
-          <button onclick="event.stopPropagation();printInvoice('${res.id}','reservation')" style="padding:5px;border-radius:7px;background:#27272a;color:#d4d4d8;" title="Print Invoice">${I.print}</button>
+          <button onclick="event.stopPropagation();printInvoice('${res.id}','reservation')" style="padding:5px;border-radius:7px;background:var(--chip);color:var(--soft);" title="Print Invoice">${I.print}</button>
         </div>
-        <span style="font-size:13px;font-weight:900;color:#fff;">₹${res.total}</span>
+        <span style="font-size:13px;font-weight:900;color:var(--strong);">₹${res.total}</span>
         <span style="color:var(--muted2);">${isExpanded?I.chevronD:I.chevron}</span>
       </div>
     </div>
     <div style="font-size:10px;color:var(--muted2);font-weight:600;">${res.items.length} item${res.items.length>1?'s':''}</div>
     ${isExpanded?`
     <div style="margin-top:12px;border-top:1px solid var(--border);padding-top:12px;">
-      <div style="background:rgba(39,39,42,.5);border-radius:10px;padding:10px;margin-bottom:10px;">
+      <div style="background:rgba(var(--tint),.5);border-radius:10px;padding:10px;margin-bottom:10px;">
         <div style="font-size:9px;font-weight:800;color:${accent};text-transform:uppercase;margin-bottom:6px;">Customer</div>
-        <div class="order-detail-row"><span style="color:var(--muted);">${I.person} Name</span><strong style="color:#f4f4f5;">${esc(res.customerName)}</strong></div>
-        <div class="order-detail-row"><span style="color:var(--muted);">${I.phone} Phone</span><strong style="color:#f4f4f5;">${esc(res.customerPhone||'—')}</strong></div>
-        <div class="order-detail-row"><span style="color:var(--muted);">✉ Email</span><strong style="color:#f4f4f5;word-break:break-all;">${esc(res.customerEmail)}</strong></div>
+        <div class="order-detail-row"><span style="color:var(--muted);">${I.person} Name</span><strong style="color:var(--text);">${esc(res.customerName)}</strong></div>
+        <div class="order-detail-row"><span style="color:var(--muted);">${I.phone} Phone</span><strong style="color:var(--text);">${esc(res.customerPhone||'—')}</strong></div>
+        <div class="order-detail-row"><span style="color:var(--muted);">✉ Email</span><strong style="color:var(--text);word-break:break-all;">${esc(res.customerEmail)}</strong></div>
       </div>
-      <div style="background:rgba(39,39,42,.5);border-radius:10px;padding:10px;margin-bottom:10px;">
+      <div style="background:rgba(var(--tint),.5);border-radius:10px;padding:10px;margin-bottom:10px;">
         <div style="font-size:9px;font-weight:800;color:${accent};text-transform:uppercase;margin-bottom:6px;">Items</div>
-        ${res.items.map(i=>{const isImg=i.image&&i.image.startsWith('https:');return`<div class="order-detail-row" style="align-items:center;"><span style="color:#d4d4d8;display:flex;align-items:center;gap:6px;">${isImg?`<img src="${esc(i.image)}" style="width:28px;height:28px;object-fit:cover;border-radius:5px;flex-shrink:0;">`:i.image||'📦'} ${esc(i.name)} x${i.qty}</span><strong style="color:#f4f4f5;">₹${i.price*i.qty}</strong></div>`;}).join('')}
-        <div class="order-detail-row"><span style="color:var(--muted2);">Subtotal</span><span style="color:#f4f4f5;">₹${res.subtotal}</span></div>
-        ${isDel&&res.deliveryFee?`<div class="order-detail-row"><span style="color:var(--muted2);">${I.truck} Delivery</span><span style="color:#60a5fa;">₹${res.deliveryFee}</span></div>`:''}
-        <div class="order-detail-row" style="font-weight:800;"><span style="color:#f4f4f5;">Total</span><span style="color:#fff;font-size:13px;">₹${res.total}</span></div>
+        ${orderItemsBig(res.items)}
+        <div class="order-detail-row"><span style="color:var(--muted2);">Subtotal</span><span style="color:var(--text);">₹${res.subtotal}</span></div>
+        ${isDel&&res.deliveryFee?`<div class="order-detail-row"><span style="color:var(--muted2);">${I.truck} Delivery</span><span style="color:var(--blue);">₹${res.deliveryFee}</span></div>`:''}
+        <div class="order-detail-row" style="font-weight:800;"><span style="color:var(--text);">Total</span><span style="color:var(--strong);font-size:13px;">₹${res.total}</span></div>
       </div>
-      ${isDel&&res.deliveryAddress?`<div style="background:rgba(39,39,42,.5);border-radius:10px;padding:10px;margin-bottom:10px;">
-        <div style="font-size:9px;font-weight:800;color:#60a5fa;text-transform:uppercase;margin-bottom:6px;">${I.truck} Deliver To</div>
-        <p style="font-size:11px;font-weight:700;color:#d4d4d8;margin:0 0 4px;">${esc(res.deliveryAddress.address)}</p>
+      ${isDel&&res.deliveryAddress?`<div style="background:rgba(var(--tint),.5);border-radius:10px;padding:10px;margin-bottom:10px;">
+        <div style="font-size:9px;font-weight:800;color:var(--blue);text-transform:uppercase;margin-bottom:6px;">${I.truck} Deliver To</div>
+        <p style="font-size:11px;font-weight:700;color:var(--soft);margin:0 0 4px;">${esc(res.deliveryAddress.address)}</p>
         <p style="font-size:11px;font-weight:600;color:var(--muted);margin:0;">${esc(res.deliveryAddress.phone)}</p>
         ${res.deliveryAddress.notes?`<p style="font-size:10px;color:var(--muted2);margin:4px 0 0;">Note: ${esc(res.deliveryAddress.notes)}</p>`:''}
       </div>`:!isDel?`<div style="background:var(--green-dim);border:1px solid rgba(28,231,131,0.2);border-radius:10px;padding:10px;margin-bottom:10px;">
-        <div style="font-size:9px;font-weight:800;color:${HULU};text-transform:uppercase;margin-bottom:4px;">Self Pickup</div>
-        <p style="font-size:11px;font-weight:600;color:#d4d4d8;margin:0;">Ask the customer for their 4-digit code at the counter.</p>
+        <div style="font-size:9px;font-weight:800;color:var(--accent);text-transform:uppercase;margin-bottom:4px;">Self Pickup</div>
+        <p style="font-size:11px;font-weight:600;color:var(--soft);margin:0;">Ask the customer for their 4-digit code at the counter.</p>
       </div>`:''}
       <div onclick="event.stopPropagation()">
         ${res.status==='Pending'?`<div class="flex-gap">
@@ -2287,21 +2329,21 @@ function renderPickupGate(res){
       <input class="form-input grow" data-f="pickup-gate-${res.id}" placeholder="4-digit code" inputmode="numeric" maxlength="4" value="${esc(st.oPickupGateCode)}" oninput="st.oPickupGateCode=this.value" onkeydown="if(event.key==='Enter')confirmPickupGate()">
       <button class="btn-green" style="padding:9px 14px;" onclick="confirmPickupGate()">Confirm</button>
     </div>
-    ${st.oPickupGateError?`<div style="color:#fb7185;font-size:11px;font-weight:700;margin-top:6px;">${esc(st.oPickupGateError)}</div>`:''}
+    ${st.oPickupGateError?`<div style="color:var(--rose);font-size:11px;font-weight:700;margin-top:6px;">${esc(st.oPickupGateError)}</div>`:''}
     <button onclick="st.oPickupGateId=null;render()" style="font-size:10px;font-weight:600;color:var(--muted2);margin-top:8px;">Cancel</button>
   </div>`;
 }
 
 function renderDeliveryGate(res){
   const isActive=st.oDeliveryGateId===res.id;
-  if(!isActive)return`<button class="btn-green" style="width:100%;background:#60a5fa;color:#000;" onclick="openDeliveryGate('${res.id}')">${I.lock} Confirm Delivered (requires code)</button>`;
+  if(!isActive)return`<button class="btn-green" style="width:100%;background:var(--blue);color:#000;" onclick="openDeliveryGate('${res.id}')">${I.lock} Confirm Delivered (requires code)</button>`;
   return`<div class="code-gate" style="border-color:rgba(96,165,250,0.3);background:rgba(59,130,246,0.07);">
-    <p style="color:#60a5fa;">${I.lock} Ask customer for their code to confirm delivery</p>
+    <p style="color:var(--blue);">${I.lock} Ask customer for their code to confirm delivery</p>
     <div class="flex-gap">
       <input class="form-input grow" data-f="delivery-gate-${res.id}" placeholder="4-digit code" inputmode="numeric" maxlength="4" value="${esc(st.oDeliveryGateCode)}" oninput="st.oDeliveryGateCode=this.value" onkeydown="if(event.key==='Enter')confirmDeliveryGate()">
-      <button class="btn-green" style="padding:9px 14px;background:#60a5fa;" onclick="confirmDeliveryGate()">Confirm</button>
+      <button class="btn-green" style="padding:9px 14px;background:var(--blue);" onclick="confirmDeliveryGate()">Confirm</button>
     </div>
-    ${st.oDeliveryGateError?`<div style="color:#fb7185;font-size:11px;font-weight:700;margin-top:6px;">${esc(st.oDeliveryGateError)}</div>`:''}
+    ${st.oDeliveryGateError?`<div style="color:var(--rose);font-size:11px;font-weight:700;margin-top:6px;">${esc(st.oDeliveryGateError)}</div>`:''}
     <button onclick="st.oDeliveryGateId=null;render()" style="font-size:10px;font-weight:600;color:var(--muted2);margin-top:8px;">Cancel</button>
   </div>`;
 }
@@ -2314,7 +2356,7 @@ function renderBookGate(bk){
       <input class="form-input grow" data-f="book-gate-${bk.id}" placeholder="4-digit code" inputmode="numeric" maxlength="4" value="${esc(st.oBookGateCode)}" oninput="st.oBookGateCode=this.value" onkeydown="if(event.key==='Enter')confirmBookGate()">
       <button class="btn-green" style="padding:9px 14px;" onclick="confirmBookGate()">Confirm</button>
     </div>
-    ${st.oBookGateError?`<div style="color:#fb7185;font-size:11px;font-weight:700;margin-top:6px;">${esc(st.oBookGateError)}</div>`:''}
+    ${st.oBookGateError?`<div style="color:var(--rose);font-size:11px;font-weight:700;margin-top:6px;">${esc(st.oBookGateError)}</div>`:''}
     <button onclick="st.oBookGateId=null;render()" style="font-size:10px;font-weight:600;color:var(--muted2);margin-top:8px;">Cancel</button>
   </div>`;
 }
@@ -2324,28 +2366,28 @@ function renderOwnerBookCard(bk){
   return`<div class="order-card ${isExpanded?'expanded':''}" data-order="${bk.id}" onclick="st.oExpandedOrderId=st.oExpandedOrderId==='${bk.id}'?null:'${bk.id}';render()">
     <div class="top">
       <div style="min-width:0;">
-        <span style="font-size:12px;font-weight:800;color:#fff;display:block;">${esc(bk.svcName)}</span>
-        <span style="font-size:11px;font-weight:700;color:#d4d4d8;display:block;margin-top:2px;">${esc(bk.customerName)}</span>
+        <span style="font-size:12px;font-weight:800;color:var(--strong);display:block;">${esc(bk.svcName)}</span>
+        <span style="font-size:11px;font-weight:700;color:var(--soft);display:block;margin-top:2px;">${esc(bk.customerName)}</span>
         <span class="small-muted">${esc(bk.date)} ${esc(bk.time)}</span>
       </div>
       <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0;">
         <div style="display:flex;gap:6px;align-items:center;">
           <span class="pill ${pillClass(bk.status)}">${esc(bk.status)}</span>
-          <button onclick="event.stopPropagation();printInvoice('${bk.id}','booking')" style="padding:5px;border-radius:7px;background:#27272a;color:#d4d4d8;" title="Print Invoice">${I.print}</button>
+          <button onclick="event.stopPropagation();printInvoice('${bk.id}','booking')" style="padding:5px;border-radius:7px;background:var(--chip);color:var(--soft);" title="Print Invoice">${I.print}</button>
         </div>
-        <span style="font-size:13px;font-weight:900;color:#fff;">₹${bk.price}</span>
+        <span style="font-size:13px;font-weight:900;color:var(--strong);">₹${bk.price}</span>
         <span style="color:var(--muted2);">${isExpanded?I.chevronD:I.chevron}</span>
       </div>
     </div>
     ${isExpanded?`
     <div style="margin-top:12px;border-top:1px solid var(--border);padding-top:12px;">
-      <div style="background:rgba(39,39,42,.5);border-radius:10px;padding:10px;margin-bottom:10px;">
-        <div class="order-detail-row"><span style="color:var(--muted);">${I.person} Name</span><strong style="color:#f4f4f5;">${esc(bk.customerName)}</strong></div>
-        <div class="order-detail-row"><span style="color:var(--muted);">${I.phone} Phone</span><strong style="color:#f4f4f5;">${esc(bk.customerPhone||'—')}</strong></div>
-        <div class="order-detail-row"><span style="color:var(--muted);">✉ Email</span><strong style="color:#f4f4f5;word-break:break-all;">${esc(bk.customerEmail)}</strong></div>
-        <div class="order-detail-row"><span style="color:var(--muted);">${I.calendar} Date</span><strong style="color:#f4f4f5;">${esc(bk.date)}</strong></div>
-        <div class="order-detail-row"><span style="color:var(--muted);">${I.clock} Time</span><strong style="color:#f4f4f5;">${esc(bk.time)}</strong></div>
-        <div class="order-detail-row" style="font-weight:800;"><span style="color:#f4f4f5;">Fee</span><span style="color:#fff;">₹${bk.price}</span></div>
+      <div style="background:rgba(var(--tint),.5);border-radius:10px;padding:10px;margin-bottom:10px;">
+        <div class="order-detail-row"><span style="color:var(--muted);">${I.person} Name</span><strong style="color:var(--text);">${esc(bk.customerName)}</strong></div>
+        <div class="order-detail-row"><span style="color:var(--muted);">${I.phone} Phone</span><strong style="color:var(--text);">${esc(bk.customerPhone||'—')}</strong></div>
+        <div class="order-detail-row"><span style="color:var(--muted);">✉ Email</span><strong style="color:var(--text);word-break:break-all;">${esc(bk.customerEmail)}</strong></div>
+        <div class="order-detail-row"><span style="color:var(--muted);">${I.calendar} Date</span><strong style="color:var(--text);">${esc(bk.date)}</strong></div>
+        <div class="order-detail-row"><span style="color:var(--muted);">${I.clock} Time</span><strong style="color:var(--text);">${esc(bk.time)}</strong></div>
+        <div class="order-detail-row" style="font-weight:800;"><span style="color:var(--text);">Fee</span><span style="color:var(--strong);">₹${bk.price}</span></div>
       </div>
       <div onclick="event.stopPropagation()">
         ${bk.status==='Requested'?`<div class="flex-gap">
@@ -2368,21 +2410,21 @@ function renderOwnerProfile(s,myBiz){
   const p=s.user;
   return`<div class="section">
     <div class="panel" style="display:flex;align-items:center;gap:14px;">
-      <div style="width:56px;height:56px;border-radius:999px;background:var(--green-dim2);color:${HULU};display:flex;align-items:center;justify-content:center;font-weight:900;font-size:22px;flex-shrink:0;">${esc(p.name.charAt(0))}</div>
-      <div><strong style="color:#fff;font-size:15px;display:block;">${esc(p.name)}</strong><span class="small-muted">${esc(p.email)}</span><br><span class="badge-vip" style="display:inline-block;margin-top:4px;">Business Owner</span></div>
+      <div style="width:56px;height:56px;border-radius:999px;background:var(--green-dim2);color:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:22px;flex-shrink:0;">${esc(p.name.charAt(0))}</div>
+      <div><strong style="color:var(--strong);font-size:15px;display:block;">${esc(p.name)}</strong><span class="small-muted">${esc(p.email)}</span><br><span class="badge-vip" style="display:inline-block;margin-top:4px;">Business Owner</span></div>
     </div>
     <div class="grid2" style="margin-bottom:16px;">
       <div class="stat-card"><span class="lbl">Businesses</span><span class="val">${myBiz.length}</span></div>
-      <div class="stat-card"><span class="lbl">Total Orders</span><span class="val" style="color:${HULU};">${db.reservations.filter(r=>myBiz.some(b=>b.id===r.bizId)).length+db.bookings.filter(b=>myBiz.some(bz=>bz.id===b.bizId)).length}</span></div>
+      <div class="stat-card"><span class="lbl">Total Orders</span><span class="val" style="color:var(--accent);">${db.reservations.filter(r=>myBiz.some(b=>b.id===r.bizId)).length+db.bookings.filter(b=>myBiz.some(bz=>bz.id===b.bizId)).length}</span></div>
     </div>
     <div class="panel">
       <div class="panel-title">Account</div>
-      <div class="catalog-row"><span class="small-muted">Name</span><span style="color:#f4f4f5;font-weight:700;">${esc(p.name)}</span></div>
-      <div class="catalog-row"><span class="small-muted">Email</span><span style="color:#f4f4f5;font-weight:700;">${esc(p.email)}</span></div>
-      <div class="catalog-row"><span class="small-muted">Mobile</span><span style="color:#f4f4f5;font-weight:700;">${esc(p.mobile||'—')}</span></div>
+      <div class="catalog-row"><span class="small-muted">Name</span><span style="color:var(--text);font-weight:700;">${esc(p.name)}</span></div>
+      <div class="catalog-row"><span class="small-muted">Email</span><span style="color:var(--text);font-weight:700;">${esc(p.email)}</span></div>
+      <div class="catalog-row"><span class="small-muted">Mobile</span><span style="color:var(--text);font-weight:700;">${esc(p.mobile||'—')}</span></div>
     </div>
-    ${pushButton()}${installAppButton()}
-    <button class="btn-ghost" style="width:100%;color:#fb7185;background:rgba(244,63,94,0.1);" onclick="logout()">Log Out</button>
+    ${settingsPanel()}${pushButton()}${installAppButton()}
+    <button class="btn-ghost" style="width:100%;color:var(--rose);background:rgba(244,63,94,0.1);" onclick="logout()">Log Out</button>
   </div>`;
 }
 
@@ -2391,7 +2433,7 @@ function renderBottomNav(){
   const s=cSession();
   const cartCount=Object.values(s?.cart||{}).reduce((sum,bc)=>sum+Object.values(bc).reduce((a,q)=>a+q,0),0);
   const oEmail=oSession()?.user?.email;
-  const oActiveCount=oEmail?activeOrderCount(oEmail):0;
+  const oNewCount=oEmail?newOrderCount(oEmail):0;
   if(st.view==='customer'){
     if(!s)return`<div class="bottomnav">
       <button class="nav-btn ${st.cTab==='home'&&!st.cBizId&&!st.cType?'active':''}" onclick="st.cBizId=null;st.cType=null;st.cCategory=null;st.cItemDetail=null;st.cTab='home';render()">${I.bag}<span>Home</span></button>
@@ -2412,7 +2454,7 @@ function renderBottomNav(){
     return`<div class="bottomnav">
       ${tab('dashboard',I.brief,'Dashboard')}
       ${tab('businesses',I.shop,'Businesses')}
-      ${tab('orders',I.bag,'Orders',oActiveCount>0?`<span class="nav-badge">${oActiveCount}</span>`:'')}
+      ${tab('orders',I.bag,'Orders',oNewCount>0?`<span class="nav-badge">${oNewCount}</span>`:'')}
       ${tab('products',I.box,'Products')}
       ${tab('profile',I.shield,'Profile')}
     </div>`;
@@ -2429,12 +2471,12 @@ function renderModals(){
     html+=`<div class="overlay center">
       <div class="modal-box" style="max-width:320px;">
         <div style="text-align:center;margin-bottom:16px;"><div style="font-size:32px;margin-bottom:8px;">⚠️</div>
-          <h3 style="color:#fff;margin:0 0 8px;">Delete Business?</h3>
-          <p style="font-size:12px;color:var(--muted);margin:0;">This will permanently delete <strong style="color:#f4f4f5;">"${esc(ob?.name)}"</strong> and all its orders. This cannot be undone.</p>
+          <h3 style="color:var(--strong);margin:0 0 8px;">Delete Business?</h3>
+          <p style="font-size:12px;color:var(--muted);margin:0;">This will permanently delete <strong style="color:var(--text);">"${esc(ob?.name)}"</strong> and all its orders. This cannot be undone.</p>
         </div>
         <div class="flex-gap">
           <button class="btn-ghost grow" onclick="st.showDeleteBizConfirm=false;render()">Cancel</button>
-          <button style="flex:1;padding:10px;border-radius:10px;font-size:12px;font-weight:800;background:#f43f5e;color:#fff;" onclick="confirmDeleteBiz()">Delete</button>
+          <button style="flex:1;padding:10px;border-radius:10px;font-size:12px;font-weight:800;background:#f43f5e;color:var(--strong);" onclick="confirmDeleteBiz()">Delete</button>
         </div>
       </div>
     </div>`;
@@ -2475,7 +2517,7 @@ function renderModals(){
         </div>
         ${!notifs.length?`<div class="empty-state" style="padding:40px 0;">
           <div style="font-size:28px;margin-bottom:8px;">🔔</div>
-          <strong style="color:#d4d4d8;display:block;font-size:12px;">No notifications yet</strong>
+          <strong style="color:var(--soft);display:block;font-size:12px;">No notifications yet</strong>
           <span class="small-muted" style="margin-top:4px;display:block;">You'll see order updates and alerts here</span>
         </div>`:''}
         ${notifs.map(n=>`<div class="notif-item ${!n.read?'unread':''}" style="cursor:pointer;" onclick="notifClick('${esc(email)}','${n.id}')">
@@ -2498,7 +2540,7 @@ function renderModals(){
           <div class="field"><label class="flbl">Date</label><input type="date" class="form-input" min="${localDate(new Date())}" value="${d.date}" onchange="st.cBookingDraft.date=this.value"></div>
           <div class="field"><label class="flbl">Time Slot</label>
             <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
-              ${SLOTS.map(t=>`<button onclick="st.cBookingDraft.time='${t}';render()" style="padding:8px 4px;border-radius:10px;font-size:10px;font-weight:700;text-align:center;border:1px solid ${d.time===t?HULU:'#27272a'};background:${d.time===t?HULU:'#18181b'};color:${d.time===t?'#000':'#d4d4d8'};">${t}</button>`).join('')}
+              ${SLOTS.map(t=>`<button onclick="st.cBookingDraft.time='${t}';render()" style="padding:8px 4px;border-radius:10px;font-size:10px;font-weight:700;text-align:center;border:1px solid ${d.time===t?HULU:'var(--chip)'};background:${d.time===t?HULU:'var(--card)'};color:${d.time===t?'#000':'var(--soft)'};">${t}</button>`).join('')}
             </div>
           </div>
           <button class="btn-green" style="width:100%;" onclick="confirmBooking()">Request Appointment — ₹${svc.price}</button>
@@ -2541,8 +2583,8 @@ function renderModals(){
           <div><label class="flbl">Hours</label><input class="form-input" data-f="nb-hours" value="${esc(nb.hours)}" oninput="st.newBus.hours=this.value"></div>
         </div>
         ${nb.type==='products'?`<div class="panel" style="padding:12px;margin-bottom:14px;">
-          <label style="display:flex;align-items:center;gap:8px;font-size:11px;font-weight:700;color:#e4e4e7;cursor:pointer;">
-            <input type="checkbox" ${nb.delivery?'checked':''} onchange="st.newBus.delivery=this.checked;render()" style="width:16px;height:16px;accent-color:${HULU};">
+          <label style="display:flex;align-items:center;gap:8px;font-size:11px;font-weight:700;color:var(--soft);cursor:pointer;">
+            <input type="checkbox" ${nb.delivery?'checked':''} onchange="st.newBus.delivery=this.checked;render()" style="width:16px;height:16px;accent-color:var(--accent);">
             Offer Home Delivery
           </label>
           ${nb.delivery?`<div class="field" style="margin:10px 0 0;"><label class="flbl">Delivery Fee (₹)</label><input type="number" class="form-input" data-f="nb-fee" value="${esc(nb.deliveryFee)}" oninput="st.newBus.deliveryFee=this.value"></div>`:''}
@@ -2591,8 +2633,8 @@ function renderModals(){
           <option value="Temporarily Closed" ${eb.status==='Temporarily Closed'?'selected':''}>Temporarily Closed</option>
         </select></div>
         ${eb.type==='products'?`<div class="panel" style="padding:12px;margin-bottom:14px;">
-          <label style="display:flex;align-items:center;gap:8px;font-size:11px;font-weight:700;color:#e4e4e7;cursor:pointer;">
-            <input type="checkbox" ${eb.delivery?'checked':''} onchange="st.editBus.delivery=this.checked;render()" style="width:16px;height:16px;accent-color:${HULU};">
+          <label style="display:flex;align-items:center;gap:8px;font-size:11px;font-weight:700;color:var(--soft);cursor:pointer;">
+            <input type="checkbox" ${eb.delivery?'checked':''} onchange="st.editBus.delivery=this.checked;render()" style="width:16px;height:16px;accent-color:var(--accent);">
             Offer Home Delivery
           </label>
           ${eb.delivery?`<div class="field" style="margin:10px 0 0;"><label class="flbl">Delivery Fee (₹)</label><input type="number" class="form-input" data-f="eb-fee" value="${esc(eb.deliveryFee)}" oninput="st.editBus.deliveryFee=this.value"></div>`:''}
