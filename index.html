@@ -321,7 +321,7 @@ window.api={
   placeOrder:async(biz,cart,fulfillment,address)=>ok(await sb.rpc('place_order',{p_business:biz,p_cart:cart,p_fulfillment:fulfillment,p_address:address})),
   setOrderStatus:async(id,status,code)=>ok(await sb.rpc('set_order_status',{p_id:id,p_status:status,p_code:code||null})),
   createBooking:async(biz,svc,date,time)=>ok(await sb.rpc('create_booking',{p_business:biz,p_service:svc,p_date:date,p_time:time})),
-  setBookingStatus:async(id,status)=>ok(await sb.rpc('set_booking_status',{p_id:id,p_status:status})),
+  setBookingStatus:async(id,status,code)=>ok(await sb.rpc('set_booking_status',{p_id:id,p_status:status,p_code:code||null})),
   submitReview:async(biz,item,rating,comment)=>ok(await sb.rpc('submit_review',{p_business:biz,p_item:item,p_rating:rating,p_comment:comment})),
   markRead:async(id)=>ok(await sb.from('notifications').update({read:true}).eq('id',id)),
   clearNotifications:async()=>{ const u=await currentUser(); if(u)ok(await sb.from('notifications').delete().eq('user_id',u.id)); },
@@ -393,6 +393,7 @@ const st={
   oVerifyCode:'',oVerifyResult:null,oVerifyError:null,
   oDeliveryGateId:null,oDeliveryGateCode:'',oDeliveryGateError:'',
   oPickupGateId:null,oPickupGateCode:'',oPickupGateError:'',
+  oBookGateId:null,oBookGateCode:'',oBookGateError:'',
   oExpandedOrderId:null,
   newBus:{name:'',desc:'',type:'products',category:'Grocery',district:'',locality:'',address:'',phone:'',hours:'09:00 AM – 09:00 PM',image:null,delivery:false,deliveryFee:'40',newCategory:''},
   editBus:{},
@@ -981,10 +982,20 @@ async function updateResStatus(id,status,code){
   if(st.oPickupGateId===id){st.oPickupGateId=null;st.oPickupGateCode='';st.oPickupGateError='';}
   toast(`Marked as ${status}`);
 }
-async function updateBookStatus(id,status){
-  if(!await cloud(()=>window.api.setBookingStatus(id,status)))return;
+async function updateBookStatus(id,status,code){
+  let result;
+  if(!await cloud(async()=>{result=await window.api.setBookingStatus(id,status,code);}))return;
+  if(result==='BAD_CODE'||result==='TOO_MANY'){
+    const msg=result==='BAD_CODE'?'Incorrect code. Ask the customer.':'Too many wrong codes. Try again in an hour.';
+    st.oBookGateError=msg;toast(msg,'error');return;
+  }
   const b=db.bookings.find(x=>x.id===id);if(b)b.status=status;
+  if(st.oBookGateId===id){st.oBookGateId=null;st.oBookGateCode='';st.oBookGateError='';}
   toast(`Booking ${status}`);
+}
+function openBookGate(id){st.oBookGateId=id;st.oBookGateCode='';st.oBookGateError='';render();}
+function confirmBookGate(){
+  if(st.oBookGateCode.trim())updateBookStatus(st.oBookGateId,'Completed',st.oBookGateCode.trim());
 }
 
 function openDeliveryGate(resId){st.oDeliveryGateId=resId;st.oDeliveryGateCode='';st.oDeliveryGateError='';render();}
@@ -2052,7 +2063,7 @@ function renderVerifyBook(bk){
     <div style="font-size:11px;color:#d4d4d8;margin-bottom:8px;font-weight:600;">${I.person} ${esc(bk.customerName)} ${bk.customerPhone?`• ${esc(bk.customerPhone)}`:''}</div>
     <div style="font-size:11px;color:#d4d4d8;font-weight:600;">${I.calendar} ${esc(bk.date)} ${I.clock} ${esc(bk.time)}</div>
     <div style="display:flex;justify-content:space-between;border-top:1px solid var(--border);padding-top:8px;margin-top:8px;font-weight:800;color:#f4f4f5;"><span>Service Fee</span><span>₹${bk.price}</span></div>
-    ${bk.status==='Cancelled'?`<div class="small-muted" style="margin-top:10px;">This booking was cancelled.</div>`:bk.status!=='Completed'?`<button class="btn-green" style="width:100%;margin-top:10px;" onclick="updateBookStatus('${bk.id}','Completed')">Mark Completed</button>`:
+    ${bk.status==='Cancelled'?`<div class="small-muted" style="margin-top:10px;">This booking was cancelled.</div>`:bk.status==='Requested'?`<button class="btn-green" style="width:100%;margin-top:10px;" onclick="updateBookStatus('${bk.id}','Scheduled')">Accept Booking</button>`:bk.status!=='Completed'?`<button class="btn-green" style="width:100%;margin-top:10px;" onclick="updateBookStatus('${bk.id}','Completed',st.oVerifyResult.code)">Mark Completed</button>`:
     `<div style="text-align:center;font-weight:800;color:${HULU};background:var(--green-dim2);border-radius:8px;padding:8px;margin-top:10px;font-size:11px;">✓ Completed</div>`}
   </div>`;
 }
@@ -2174,6 +2185,19 @@ function renderDeliveryGate(res){
   </div>`;
 }
 
+function renderBookGate(bk){
+  if(st.oBookGateId!==bk.id)return`<button class="btn-green" style="width:100%;" onclick="openBookGate('${bk.id}')">${I.lock} Mark Completed (requires code)</button>`;
+  return`<div class="code-gate">
+    <p>${I.lock} Ask the customer for their code to complete this booking</p>
+    <div class="flex-gap">
+      <input class="form-input grow" data-f="book-gate-${bk.id}" placeholder="4-digit code" inputmode="numeric" maxlength="4" value="${esc(st.oBookGateCode)}" oninput="st.oBookGateCode=this.value" onkeydown="if(event.key==='Enter')confirmBookGate()">
+      <button class="btn-green" style="padding:9px 14px;" onclick="confirmBookGate()">Confirm</button>
+    </div>
+    ${st.oBookGateError?`<div style="color:#fb7185;font-size:11px;font-weight:700;margin-top:6px;">${esc(st.oBookGateError)}</div>`:''}
+    <button onclick="st.oBookGateId=null;render()" style="font-size:10px;font-weight:600;color:var(--muted2);margin-top:8px;">Cancel</button>
+  </div>`;
+}
+
 function renderOwnerBookCard(bk){
   const isExpanded=st.oExpandedOrderId===bk.id;
   return`<div class="order-card ${isExpanded?'expanded':''}" onclick="st.oExpandedOrderId=st.oExpandedOrderId==='${bk.id}'?null:'${bk.id}';render()">
@@ -2207,7 +2231,7 @@ function renderOwnerBookCard(bk){
           <button class="btn-green grow" onclick="updateBookStatus('${bk.id}','Scheduled')">Accept</button>
           <button class="btn-danger" onclick="updateBookStatus('${bk.id}','Cancelled')">Decline</button>
         </div>`:''}
-        ${bk.status==='Scheduled'?`<button class="btn-green" style="width:100%;" onclick="updateBookStatus('${bk.id}','Completed')">Mark Completed</button>`:''}
+        ${bk.status==='Scheduled'?renderBookGate(bk):''}
       </div>
     </div>`:
     `<div style="margin-top:10px;" onclick="event.stopPropagation()">
