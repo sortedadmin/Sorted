@@ -1754,9 +1754,8 @@ function renderBizProfile(){
   const busCart=s?.cart?.[b.id]||{};
   const reviews=db.reviews[b.id]||[];
   return`<div>
-    <div class="profile-cover">
-      <div style="width:100%;height:100%;overflow:hidden;">${coverImgHtml(b)}</div>
-      <div class="cover-gradient"></div>
+    <div class="profile-cover" style="height:auto;min-height:120px;background:var(--chip);">
+      ${b.coverImage?`<img src="${esc(b.coverImage)}" alt="${esc(b.name)}" style="width:100%;height:auto;max-height:320px;object-fit:contain;display:block;">`:`<div style="height:160px;">${coverImgHtml(b)}</div>`}
       <div class="cover-top">
         <button class="circle-btn" onclick="st.cBizId=null;st.cHighlight=null;render()">${I.back}</button>
         <div style="display:flex;gap:8px;align-items:center;">
@@ -1764,11 +1763,11 @@ function renderBizProfile(){
           ${s?`<button class="circle-btn" onclick="toggleFav('${b.id}')">${isFav(b.id)?I.heartF:I.heart}</button>`:''}
         </div>
       </div>
-      <div class="cover-bottom">
-        <span class="tag">${esc(b.category)} • ${b.type.toUpperCase()}</span>
-        <h2>${esc(b.name)}${b.premium?` <span style="color:var(--accent);">${I.award}</span>`:''}</h2>
-        <p>${esc(b.description)}</p>
-      </div>
+    </div>
+    <div style="padding:12px 14px 0;">
+        <span style="font-size:9px;font-weight:800;color:var(--accent);text-transform:uppercase;letter-spacing:.06em;">${esc(b.category)} • ${b.type.toUpperCase()}</span>
+        <h2 style="font-size:18px;font-weight:900;color:var(--strong);margin:4px 0 2px;display:flex;align-items:center;gap:6px;">${esc(b.name)}${b.premium?` <span style="color:var(--accent);">${I.award}</span>`:''}</h2>
+        <p style="font-size:11px;color:var(--muted);margin:0;">${esc(b.description)}</p>
     </div>
     <div class="info-strip">
       <div class="row">${I.pin}<span>${esc([b.locality,b.district].filter(Boolean).join(', ')||b.address)}${b.address?` • ${esc(b.address)}`:''}</span></div>
