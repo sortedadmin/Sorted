@@ -1854,18 +1854,17 @@ function renderItemDetail(){
   const reviews=db.reviews[item.id]||[];
   const avgRating=reviews.length?(reviews.reduce((sum,r)=>sum+r.rating,0)/reviews.length):null;
   return`<div>
-    <div class="profile-cover" style="height:260px;">
+    <div class="profile-cover" style="height:auto;aspect-ratio:1/1;background:var(--chip);">
       ${photos.length?`<div style="width:100%;height:100%;overflow:hidden;position:relative;"
         ontouchstart="galTouchStart('${galKey}',event)"
         ontouchend="galTouchEnd('${galKey}',${photos.length},event)">
-        <img src="${esc(photos[curIdx])}" style="width:100%;height:100%;object-fit:cover;" onclick="openLightbox(${JSON.stringify(photos).replace(/"/g,'&quot;')},${curIdx})">
+        <img src="${esc(photos[curIdx])}" style="width:100%;height:100%;object-fit:contain;" onclick="openLightbox(${JSON.stringify(photos).replace(/"/g,'&quot;')},${curIdx})">
         ${photos.length>1?`
           <button onclick="itemGalleryPrev('${galKey}',${photos.length},event)" style="position:absolute;left:8px;top:50%;transform:translateY(-50%);background:rgba(0,0,0,0.55);border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;color:var(--strong);z-index:2;">‹</button>
           <button onclick="itemGalleryNext('${galKey}',${photos.length},event)" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:rgba(0,0,0,0.55);border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;color:var(--strong);z-index:2;">›</button>
           <div class="gallery-dots" style="bottom:10px;">${photos.map((_,i)=>`<div class="gallery-dot${i===curIdx?' active':''}"></div>`).join('')}</div>
         `:''}
       </div>`:`<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:60px;background:var(--chip);">${item.emoji||item.image||'📦'}</div>`}
-      <div class="cover-gradient"></div>
       <div class="cover-top"><button class="circle-btn" onclick="closeItemDetail()">${I.back}</button></div>
     </div>
     <div class="section">
