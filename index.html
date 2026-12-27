@@ -584,6 +584,7 @@ function beep(){
   }catch(e){}
 }
 navigator.serviceWorker?.addEventListener('message',async e=>{
+  if(e.data?.type==='push')_badge=null;
   if(e.data?.type==='push'&&document.visibilityState==='visible'){beep();scheduleRefresh();}
   if(e.data?.type==='open'){
     _pendingLink=e.data.link||{tab:'orders'};
@@ -1359,8 +1360,22 @@ function handlePopState(e){
 window.addEventListener('popstate',handlePopState);
 
 /* ── RENDER ── */
+// Number on the app icon: orders and bookings still in progress.
+let _badge=null;
+function updateBadge(){
+  if(!navigator.setAppBadge)return;
+  const c=cSession(),o=oSession();
+  let n=0;
+  if(o)n=activeOrderCount(o.user.email);
+  else if(c)n=db.reservations.filter(r=>r.customerEmail===c.user.email&&!TERMINAL_ORDER_STATUSES.includes(r.status)).length
+    +db.bookings.filter(b=>b.customerEmail===c.user.email&&!TERMINAL_BOOK_STATUSES.includes(b.status)).length;
+  if(n===_badge)return;
+  _badge=n;
+  (n?navigator.setAppBadge(n):navigator.clearAppBadge()).catch(()=>{});
+}
 function render(){
   renderCore();
+  updateBadge();
   if(_restoringNav){_lastNavKey=navKeyStr(navSnapshot());return;}
   const snap=navSnapshot();
   const key=navKeyStr(snap);

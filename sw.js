@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sorted-cache-v3';
+const CACHE_NAME = 'sorted-cache-v4';
 const APP_SHELL = [
   './',
   './index.html',
@@ -35,6 +35,10 @@ self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data.json(); } catch (e) {}
   event.waitUntil(Promise.all([
+    // Keep the app icon number current while the app is closed
+    typeof data.count === 'number' && self.navigator.setAppBadge
+      ? (data.count ? self.navigator.setAppBadge(data.count) : self.navigator.clearAppBadge()).catch(() => {})
+      : null,
     self.registration.showNotification(data.title || 'SORTED', {
       body: data.body || '',
       icon: './icon-192.png',
