@@ -1733,20 +1733,32 @@ function getBusinessShareUrl(bizId){
   url.searchParams.set('business',bizId);
   return url.toString();
 }
+// Cover photos are fetched ahead of time: the share menu only opens straight after a tap.
+const _coverFiles={};
+function prefetchCover(b){
+  const src=b&&b.coverImage;
+  if(!src||src in _coverFiles||!navigator.canShare)return;
+  _coverFiles[src]=null;
+  fetch(src).then(r=>r.ok?r.blob():Promise.reject(r.status))
+    .then(blob=>{_coverFiles[src]=new File([blob],'shop-cover.jpg',{type:blob.type||'image/jpeg'});})
+    .catch(()=>{delete _coverFiles[src];});
+}
 async function shareBusiness(bizId){
   const b=getBiz(bizId);
   if(!b){toast('Business page is unavailable.','warning');return;}
   const url=getBusinessShareUrl(bizId);
-  const shareData={title:`${b.name} | SORTED`,text:`Explore ${b.name} on SORTED.`,url};
+  const line=`${b.type==='services'?'Book':'Order'} online on SORTED:`;
+  const file=_coverFiles[b.coverImage];
   try{
-    if(navigator.share){await navigator.share(shareData);}
-    else if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(url);toast('Business link copied!');}
-    else{
-      const ta=document.createElement('textarea');ta.value=url;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();
-      const copied=document.execCommand('copy');ta.remove();
-      if(copied)toast('Business link copied!');else window.prompt('Copy this business link:',url);
+    if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
+      // Some apps drop the caption, so the link is also copied ready to paste.
+      navigator.clipboard?.writeText(url).then(()=>toast('Link copied too'),()=>{});
+      await navigator.share({files:[file],text:`${b.name} 🛍️\n${line}\n${url}`});
     }
-  }catch(err){if(err&&err.name!=='AbortError'){console.warn('Share failed:',err);toast('Could not share link. Please try again.','warning');}}
+    else if(navigator.share){await navigator.share({title:`${b.name} | SORTED`,text:`${b.name} 🛍️\n${line}`,url});}
+    else if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(url);toast('Business link copied!');}
+    else window.prompt('Copy this business link:',url);
+  }catch(err){if(err&&err.name!=='AbortError'){console.warn('Share failed:',err);toast('Could not share. Please try again.','warning');}}
 }
 function openSharedBusinessFromUrl(){
   const id=new URLSearchParams(window.location.search).get('business');
@@ -1764,6 +1776,7 @@ function renderBizProfile(){
   const s=cSession();
   const busCart=s?.cart?.[b.id]||{};
   const reviews=db.reviews[b.id]||[];
+  prefetchCover(b);
   return`<div>
     <div class="profile-cover" style="height:auto;min-height:120px;background:var(--chip);">
       ${b.coverImage?`<img src="${esc(b.coverImage)}" alt="${esc(b.name)}" style="width:100%;height:auto;max-height:320px;object-fit:contain;display:block;">`:`<div style="height:160px;">${coverImgHtml(b)}</div>`}
@@ -2091,6 +2104,34 @@ function renderOwner(){
   return'';
 }
 
+// Completed sales for each of the last 7 days, today last.
+function salesChart(res,book){
+  const days=[...Array(7)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()-6+i);return{key:localDate(d),label:d.toLocaleDateString('en-IN',{weekday:'short'}),total:0};});
+  const add=(key,amt)=>{const d=days.find(x=>x.key===key);if(d)d.total+=amt;};
+  res.filter(r=>['Picked Up','Delivered'].includes(r.status)).forEach(r=>add(localDate(new Date(r.timestamp)),r.total));
+  book.filter(b=>b.status==='Completed').forEach(b=>add(b.date,b.price));
+  const max=Math.max(...days.map(d=>d.total),1),week=days.reduce((t,d)=>t+d.total,0);
+  return`<div class="panel">
+    <div class="panel-title">Sales, last 7 days <span style="color:var(--strong);font-size:13px;">₹${week}</span></div>
+    <div style="display:flex;gap:6px;align-items:flex-end;">${days.map(d=>`<div style="flex:1;min-width:0;text-align:center;">
+      <div class="small-muted" style="font-size:9px;">${d.total?'₹'+d.total:''}</div>
+      <div style="height:${d.total?Math.max(6,Math.round(d.total/max*80)):2}px;background:${d.total?'var(--green)':'var(--line)'};border-radius:4px 4px 0 0;margin:2px 0 4px;"></div>
+      <div class="small-muted">${d.label}</div></div>`).join('')}</div>
+  </div>`;
+}
+// Top 5 by quantity from completed orders and bookings.
+function bestSellers(res,book){
+  const sold={};
+  const add=(key,name,n)=>{(sold[key]??={name,n:0}).n+=n;};
+  res.filter(r=>['Picked Up','Delivered'].includes(r.status)).forEach(r=>r.items.forEach(i=>add(i.id||i.name,i.name,i.qty)));
+  book.filter(b=>b.status==='Completed').forEach(b=>add(b.svcId||b.svcName,b.svcName,1));
+  const top=Object.values(sold).sort((a,b)=>b.n-a.n).slice(0,5);
+  return`<div class="panel">
+    <div class="panel-title">Best Sellers</div>
+    ${top.length?top.map((t,i)=>`<div class="catalog-row"><strong style="color:var(--text);">${i+1}. ${esc(t.name)}</strong><span class="small-muted">${t.n} sold</span></div>`).join(''):`<div class="small-muted" style="text-align:center;padding:12px;">Appears after your first completed sale.</div>`}
+  </div>`;
+}
+
 function renderOwnerDashboard(ob,myBiz,s){
   const myRes=db.reservations.filter(r=>myBiz.some(b=>b.id===r.bizId));
   const myBook=db.bookings.filter(b=>myBiz.some(bz=>bz.id===b.bizId));
@@ -2108,6 +2149,9 @@ function renderOwnerDashboard(ob,myBiz,s){
       <div class="stat-card"><span class="lbl">Total Revenue</span><span class="val">₹${sum(myRes,myBook)}</span></div>
       <div class="stat-card"><span class="lbl">Total Orders</span><span class="val">${myRes.length+myBook.length}</span></div>
     </div>
+    ${myBiz.map(b=>{prefetchCover(b);return`<button class="btn-ghost" style="width:100%;margin-bottom:10px;padding:13px;font-size:12px;" onclick="shareBusiness('${b.id}')">↗ Share ${myBiz.length>1?esc(b.name):'my shop'}</button>`;}).join('')}
+    ${salesChart(myRes,myBook)}
+    ${bestSellers(myRes,myBook)}
     <div class="panel" style="margin-bottom:0;">
       <div class="panel-title">Low Stock</div>
       ${low.length?low.map(i=>`<div class="catalog-row" style="cursor:pointer;" onclick="oSession().activeBizId='${i.biz.id}';st.oTab='products';render()">
