@@ -416,7 +416,7 @@ const st={
   oVerifyCode:'',oVerifyResult:null,oVerifyError:null,
   oDeliveryGateId:null,oDeliveryGateCode:'',oDeliveryGateError:'',
   oPickupGateId:null,oPickupGateCode:'',oPickupGateError:'',
-  pushOn:false,showSettings:false,cHighlightOrder:null,
+  pushOn:false,ordersTab:null,showSettings:false,cHighlightOrder:null,
   oBookGateId:null,oBookGateCode:'',oBookGateError:'',
   oExpandedOrderId:null,
   newBus:{name:'',desc:'',type:'products',category:'Grocery',district:'',locality:'',address:'',phone:'',hours:'09:00 AM – 09:00 PM',image:null,delivery:false,deliveryFee:'40',newCategory:''},
@@ -590,6 +590,7 @@ function notifClick(email,notifId){
 
 // Opens the page (and order) a notification points to.
 function openLink(link){
+  st.ordersTab=!link.orderId?null:db.bookings.some(b=>b.id===link.orderId)?'services':db.reservations.some(r=>r.id===link.orderId)?'products':null;
   st.showNotifications=false;st.showLocationModal=false;
   if(st.view==='customer'){
     st.cBizId=null;st.cType=null;st.cCategory=null;st.cItemDetail=null;
@@ -1065,7 +1066,7 @@ async function checkout(){
   const failed=results.filter(r=>!r.ok);
   if(placed)toast(`Order${placed>1?'s':''} placed!`);
   failed.forEach(f=>toast(f.message,'error'));
-  if(placed)st.cTab='orders';
+  if(placed){st.cTab='orders';st.ordersTab='products';}
   render();
 }
 
@@ -1094,7 +1095,7 @@ async function confirmBooking(){
   const done=await cloud(async()=>{await window.api.createBooking(d.bizId,d.itemId,d.date,d.time);});
   d.busy=false;
   if(!done)return;
-  st.cBookingDraft=null;st.cTab='orders';
+  st.cBookingDraft=null;st.cTab='orders';st.ordersTab='services';
   toast('Booking requested! Your code is in Orders.');
 }
 
@@ -1415,7 +1416,19 @@ function updateBadge(){
   _badge=n;
   (n?navigator.setAppBadge(n):navigator.clearAppBadge()).catch(()=>{});
 }
+// Products / Services switch on the Orders pages. With nothing chosen, the one holding the newest order opens.
+function ordersTabFor(res,book){
+  if(st.ordersTab)return st.ordersTab;
+  const newest=list=>list.reduce((t,x)=>Math.max(t,x.timestamp||0),0);
+  return newest(book)>newest(res)?'services':'products';
+}
+function ordersTabs(cur,newRes,newBook){
+  const opt=(id,label,n)=>`<button onclick="st.ordersTab='${id}';st.oExpandedOrderId=null;render()" style="flex:1;padding:10px;border-radius:9px;font-size:12px;font-weight:800;${cur===id?'background:var(--green);color:#000;':'color:var(--muted);'}">${label}${n?` (${n} new)`:''}</button>`;
+  return`<div style="display:flex;gap:4px;background:var(--chip);padding:4px;border-radius:12px;margin-bottom:14px;">${opt('products','Products',newRes)}${opt('services','Services',newBook)}</div>`;
+}
+const latestFirst=list=>[...list].sort((a,b)=>b.timestamp-a.timestamp);
 function render(){
+  if(!(st.view==='customer'&&st.cTab==='orders')&&!(st.view==='owner'&&st.oTab==='orders'))st.ordersTab=null;
   renderCore();
   updateBadge();
   if(_restoringNav){_lastNavKey=navKeyStr(navSnapshot());return;}
@@ -1989,11 +2002,13 @@ function renderCart(){
 
 function renderOrders(){
   const s=cSession();
-  const myRes=db.reservations.filter(r=>r.customerEmail===s?.user.email);
-  const myBook=db.bookings.filter(b=>b.customerEmail===s?.user.email);
+  const myRes=latestFirst(db.reservations.filter(r=>r.customerEmail===s?.user.email));
+  const myBook=latestFirst(db.bookings.filter(b=>b.customerEmail===s?.user.email));
+  const cur=ordersTabFor(myRes,myBook);
   return`<div class="section">
     <h2 style="font-size:18px;font-weight:900;color:var(--strong);margin:0 0 14px;">My Orders</h2>
-    <div class="section-title" style="margin-top:0;">Product Orders</div>
+    ${ordersTabs(cur,0,0)}
+    ${cur==='products'?`
     ${!myRes.length?`<div class="empty-state" style="padding:24px;">No orders yet.</div>`:''}
     ${myRes.map(res=>{
       const isDel=res.fulfillment==='delivery';
@@ -2014,8 +2029,7 @@ function renderOrders(){
         <div class="code-box"><div><span style="font-size:9px;font-weight:700;color:${isDel?'var(--blue)':'var(--accent)'};display:block;text-transform:uppercase;">${isDel?'Show at doorstep':'Show to merchant'}</span><code>${esc(res.code)}</code></div></div>
         ${cancelButton('order',res)}
       </div>`;
-    }).join('')}
-    <div class="section-title">Service Bookings</div>
+    }).join('')}`:`
     ${!myBook.length?`<div class="empty-state" style="padding:24px;">No bookings yet.</div>`:''}
     ${myBook.map(bk=>`<div class="order-card ${st.cHighlightOrder===bk.id?'expanded':''}" data-order="${bk.id}">
       <div class="top"><div><h4 style="font-size:12px;font-weight:800;color:var(--strong);margin:0;">${esc(bk.bizName)}</h4><p style="font-size:11px;font-weight:700;color:var(--soft);margin:2px 0 0;">${esc(bk.svcName)}</p></div>
@@ -2030,7 +2044,7 @@ function renderOrders(){
       </div>
       <div class="code-box"><div><span style="font-size:9px;font-weight:700;color:var(--blue);display:block;text-transform:uppercase;">Show to provider</span><code>${esc(bk.code)}</code></div></div>
       ${cancelButton('booking',bk)}
-    </div>`).join('')}
+    </div>`).join('')}`}
   </div>`;
 }
 
@@ -2229,19 +2243,23 @@ function renderVerifyBook(bk){
 
 /* ── OWNER ORDERS ── */
 function renderOwnerOrders(ob,myBiz,s){
-  const myRes=db.reservations.filter(r=>myBiz.some(b=>b.id===r.bizId));
-  const myBook=db.bookings.filter(b=>myBiz.some(bz=>bz.id===b.bizId));
+  const myRes=latestFirst(db.reservations.filter(r=>myBiz.some(b=>b.id===r.bizId)));
+  const myBook=latestFirst(db.bookings.filter(b=>myBiz.some(bz=>bz.id===b.bizId)));
   const activeCount=activeOrderCount(s.user.email);
+  // A seller with only one kind of business sees just that list, without the switch.
+  const sells=myRes.length>0||myBiz.some(b=>b.type==='products');
+  const serves=myBook.length>0||myBiz.some(b=>b.type==='services');
+  const cur=sells&&serves?ordersTabFor(myRes,myBook):serves?'services':'products';
   return`<div class="section">
     <h2 style="font-size:18px;font-weight:900;color:var(--strong);margin:0 0 14px;">Orders${activeCount>0?` <span class="pill amber" style="font-size:10px;vertical-align:middle;">${activeCount} active</span>`:''}</h2>
     <button class="btn-green" style="width:100%;margin-bottom:14px;padding:13px;display:flex;align-items:center;justify-content:center;gap:6px;" onclick="st.oShowVerify=!st.oShowVerify;st.oVerifyCode='';st.oVerifyResult=null;st.oVerifyError=null;render()">${st.oShowVerify?I.x+' Close':I.checkC+' Verify Code'}</button>
     ${st.oShowVerify?renderOwnerVerify(ob,s):''}
-    <div class="section-title" style="margin-top:0;">Product Orders</div>
+    ${sells&&serves?ordersTabs(cur,myRes.filter(r=>r.status==='Pending').length,myBook.filter(b=>b.status==='Requested').length):''}
+    ${cur==='products'?`
     ${!myRes.length?`<div class="empty-state" style="padding:24px;">No orders yet.</div>`:''}
-    ${myRes.map(res=>renderOwnerOrderCard(res)).join('')}
-    <div class="section-title">Service Bookings</div>
+    ${myRes.map(res=>renderOwnerOrderCard(res)).join('')}`:`
     ${!myBook.length?`<div class="empty-state" style="padding:24px;">No bookings yet.</div>`:''}
-    ${myBook.map(bk=>renderOwnerBookCard(bk)).join('')}
+    ${myBook.map(bk=>renderOwnerBookCard(bk)).join('')}`}
   </div>`;
 }
 
