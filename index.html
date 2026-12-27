@@ -321,6 +321,10 @@ window.api={
   placeOrder:async(biz,cart,fulfillment,address)=>ok(await sb.rpc('place_order',{p_business:biz,p_cart:cart,p_fulfillment:fulfillment,p_address:address})),
   setOrderStatus:async(id,status,code)=>ok(await sb.rpc('set_order_status',{p_id:id,p_status:status,p_code:code||null})),
   createBooking:async(biz,svc,date,time)=>ok(await sb.rpc('create_booking',{p_business:biz,p_service:svc,p_date:date,p_time:time})),
+  cancelOrder:async(id)=>ok(await sb.rpc('cancel_my_order',{p_id:id})),
+  cancelBooking:async(id)=>ok(await sb.rpc('cancel_my_booking',{p_id:id})),
+  savePush:async(s)=>ok(await sb.rpc('save_push_subscription',{p_endpoint:s.endpoint,p_p256dh:s.keys.p256dh,p_auth:s.keys.auth})),
+  deletePush:async(endpoint)=>ok(await sb.rpc('delete_push_subscription',{p_endpoint:endpoint})),
   setBookingStatus:async(id,status,code)=>ok(await sb.rpc('set_booking_status',{p_id:id,p_status:status,p_code:code||null})),
   submitReview:async(biz,item,rating,comment)=>ok(await sb.rpc('submit_review',{p_business:biz,p_item:item,p_rating:rating,p_comment:comment})),
   markRead:async(id)=>ok(await sb.from('notifications').update({read:true}).eq('id',id)),
@@ -393,6 +397,7 @@ const st={
   oVerifyCode:'',oVerifyResult:null,oVerifyError:null,
   oDeliveryGateId:null,oDeliveryGateCode:'',oDeliveryGateError:'',
   oPickupGateId:null,oPickupGateCode:'',oPickupGateError:'',
+  pushOn:false,
   oBookGateId:null,oBookGateCode:'',oBookGateError:'',
   oExpandedOrderId:null,
   newBus:{name:'',desc:'',type:'products',category:'Grocery',district:'',locality:'',address:'',phone:'',hours:'09:00 AM – 09:00 PM',image:null,delivery:false,deliveryFee:'40',newCategory:''},
@@ -599,6 +604,72 @@ async function installApp(){
     toast('Open your browser menu and choose "Install app"','warning');
   }
 }
+/* ── PUSH NOTIFICATIONS ── */
+const PUSH_KEY='BBuB0VaEsVo5QDFVF59myZZ4-CUgfwjpRL8sja0MSva9rVTyBtETgbIXyDeL_7-6hdgdebGdxEXOoUOyDB-GyCQ';
+const pushSupported=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const keyBytes=k=>Uint8Array.from(atob(k.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-k.length%4)%4)),c=>c.charCodeAt(0));
+async function currentPushSub(){
+  if(!pushSupported())return null;
+  const reg=await navigator.serviceWorker.getRegistration();
+  return reg?reg.pushManager.getSubscription():null;
+}
+async function subscribePush(){
+  const reg=await navigator.serviceWorker.ready;
+  const sub=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:keyBytes(PUSH_KEY)});
+  await window.api.savePush(sub.toJSON());
+  st.pushOn=true;
+}
+// After login: reconnect this phone to the signed-in account if it already allowed notifications.
+async function syncPush(){
+  try{
+    if(!pushSupported()||Notification.permission!=='granted'||store('sorted.pushOff'))return;
+    await subscribePush();render();
+  }catch(e){console.warn('Push sync:',e);}
+}
+async function dropPush(){
+  st.pushOn=false;
+  const sub=await currentPushSub();
+  if(!sub)return;
+  await window.api.deletePush(sub.endpoint).catch(()=>{});
+  await sub.unsubscribe();
+}
+async function togglePush(){
+  try{
+    if(st.pushOn){store('sorted.pushOff',true);await dropPush();toast('Notifications turned off','info');}
+    else{
+      if(await Notification.requestPermission()!=='granted'){toast('Notifications are blocked. Allow them in your browser settings.','warning');return;}
+      store('sorted.pushOff',false);await subscribePush();toast('Notifications turned on');
+    }
+  }catch(e){console.warn('Push:',e);toast('Could not change notifications. Try again.','error');}
+  render();
+}
+function pushButton(){
+  if(!pushSupported()){
+    return /iphone|ipad/i.test(navigator.userAgent)?`<p class="small-muted" style="text-align:center;margin-bottom:10px;">For notifications on iPhone: Share → Add to Home Screen, then open SORTED from there.</p>`:'';
+  }
+  return`<button class="btn-ghost" style="width:100%;color:${HULU};background:var(--green-dim);margin-bottom:10px;display:flex;align-items:center;justify-content:center;gap:6px;" onclick="togglePush()">${I.bell} ${st.pushOn?'Turn off notifications':'Turn on notifications'}</button>`;
+}
+
+/* ── BUYER CANCELLATION (2 minutes, also enforced by the database) ── */
+const CANCEL_MS=2*60*1000;
+let _cancelTimer=null;
+function cancelButton(kind,rec){
+  const open=kind==='order'?['Pending','Preparing']:['Requested','Scheduled'];
+  const left=rec.timestamp+CANCEL_MS-Date.now();
+  if(!open.includes(rec.status)||left<=0)return'';
+  // Re-render when the window closes so the button disappears.
+  clearTimeout(_cancelTimer);_cancelTimer=setTimeout(render,Math.min(left,CANCEL_MS)+500);
+  const until=new Date(rec.timestamp+CANCEL_MS).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+  return`<button class="btn-ghost" style="width:100%;margin-top:10px;color:#fb7185;background:rgba(244,63,94,0.1);" onclick="cancelMine('${kind}','${rec.id}')">Cancel ${kind} (until ${until})</button>`;
+}
+function cancelMine(kind,id){
+  if(!window.confirm(`Cancel this ${kind}?`))return;
+  cloud(async()=>{
+    await (kind==='order'?window.api.cancelOrder(id):window.api.cancelBooking(id));
+    toast(`Your ${kind} was cancelled`,'info');
+  });
+}
+
 function installAppButton(){
   if(st.pwaInstalled)return'';
   return`<button class="btn-ghost" style="width:100%;color:${HULU};background:var(--green-dim);margin-bottom:10px;display:flex;align-items:center;justify-content:center;gap:6px;" onclick="installApp()">${I.download} Install App</button>`;
@@ -833,6 +904,7 @@ function friendlyAuthError(err){
 
 function friendlyCloudError(err){
   const c=(err&&err.code)||'',m=(err&&err.message)||'';
+  if(m==='TOO_LATE')return'It is too late to cancel this now.';
   if(m.startsWith('INSUFFICIENT_STOCK:'))return`Not enough stock for "${m.slice(19)}".`;
   if(m.includes('SHOP_CLOSED'))return'This shop is closed right now.';
   if(m.includes('SLOT_TAKEN')||m.includes('bookings_one_slot'))return'That time slot is already booked. Pick another.';
@@ -863,6 +935,7 @@ function loginUser(user){
   }
   st.authForm={name:'',email:'',password:'',mobile:''};
   st.loginForm={email:'',password:''};
+  syncPush();
   toast(`Welcome${user.role==='owner'?' back':''}, ${user.name.split(' ')[0]}!`);
   render();
 }
@@ -874,7 +947,8 @@ function logout(){
   st.cTab='home';st.cType=null;st.cCategory=null;st.cBizId=null;st.cItemDetail=null;
   st.oTab='dashboard';
   db.users=[];db.reservations=[];db.bookings=[];db.notifications={};
-  if(window.api&&window.api.ready)window.api.signOut().catch(()=>{}).finally(scheduleRefresh);
+  // Stop this phone's notifications before signing out (the next person may use it).
+  if(window.api&&window.api.ready)Promise.race([dropPush(),new Promise(r=>setTimeout(r,3000))]).catch(()=>{}).then(()=>window.api.signOut()).catch(()=>{}).finally(scheduleRefresh);
   toast('Logged out','info');
 }
 
@@ -1855,6 +1929,7 @@ function renderOrders(){
           <div class="li" style="border-top:1px solid #3f3f46;padding-top:6px;margin-top:4px;font-weight:800;color:#f4f4f5;"><span>Total</span><span>₹${res.total}</span></div>
         </div>
         <div class="code-box"><div><span style="font-size:9px;font-weight:700;color:${isDel?'#60a5fa':HULU};display:block;text-transform:uppercase;">${isDel?'Show at doorstep':'Show to merchant'}</span><code>${esc(res.code)}</code></div></div>
+        ${cancelButton('order',res)}
       </div>`;
     }).join('')}
     <div class="section-title">Service Bookings</div>
@@ -1871,6 +1946,7 @@ function renderOrders(){
         <div class="li"><span>${I.clock} Time</span><strong style="color:#f4f4f5;">${esc(bk.time)}</strong></div>
       </div>
       <div class="code-box"><div><span style="font-size:9px;font-weight:700;color:#60a5fa;display:block;text-transform:uppercase;">Show to provider</span><code>${esc(bk.code)}</code></div></div>
+      ${cancelButton('booking',bk)}
     </div>`).join('')}
   </div>`;
 }
@@ -1901,7 +1977,7 @@ function renderCustProfile(){
       <div class="catalog-row"><span class="small-muted">Email</span><span style="color:#f4f4f5;font-weight:700;">${esc(p.email)}</span></div>
       <div class="catalog-row"><span class="small-muted">Mobile</span><span style="color:#f4f4f5;font-weight:700;">${esc(p.mobile||'—')}</span></div>
     </div>
-    ${installAppButton()}
+    ${pushButton()}${installAppButton()}
     <button class="btn-ghost" style="width:100%;color:#fb7185;background:rgba(244,63,94,0.1);" onclick="logout()">Log Out</button>
   </div>`;
 }
@@ -2260,7 +2336,7 @@ function renderOwnerProfile(s,myBiz){
       <div class="catalog-row"><span class="small-muted">Email</span><span style="color:#f4f4f5;font-weight:700;">${esc(p.email)}</span></div>
       <div class="catalog-row"><span class="small-muted">Mobile</span><span style="color:#f4f4f5;font-weight:700;">${esc(p.mobile||'—')}</span></div>
     </div>
-    ${installAppButton()}
+    ${pushButton()}${installAppButton()}
     <button class="btn-ghost" style="width:100%;color:#fb7185;background:rgba(244,63,94,0.1);" onclick="logout()">Log Out</button>
   </div>`;
 }

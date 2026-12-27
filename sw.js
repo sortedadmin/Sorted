@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sorted-cache-v1';
+const CACHE_NAME = 'sorted-cache-v2';
 const APP_SHELL = [
   './',
   './index.html',
@@ -27,6 +27,30 @@ self.addEventListener('activate', (event) => {
             .map((key) => caches.delete(key))
       )
     ).then(() => self.clients.claim())
+  );
+});
+
+// Push: show the notification even when the app is closed
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data.json(); } catch (e) {}
+  event.waitUntil(
+    self.registration.showNotification(data.title || 'SORTED', {
+      body: data.body || '',
+      icon: './icon-192.png',
+      badge: './icon-192.png'
+    })
+  );
+});
+
+// Tapping a notification brings the app to the front
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      const open = list.find((c) => c.url.startsWith(self.registration.scope));
+      return open ? open.focus() : self.clients.openWindow('./');
+    })
   );
 });
 
