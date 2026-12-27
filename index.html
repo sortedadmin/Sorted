@@ -397,7 +397,7 @@ const st={
   oVerifyCode:'',oVerifyResult:null,oVerifyError:null,
   oDeliveryGateId:null,oDeliveryGateCode:'',oDeliveryGateError:'',
   oPickupGateId:null,oPickupGateCode:'',oPickupGateError:'',
-  pushOn:false,
+  pushOn:false,cHighlightOrder:null,
   oBookGateId:null,oBookGateCode:'',oBookGateError:'',
   oExpandedOrderId:null,
   newBus:{name:'',desc:'',type:'products',category:'Grocery',district:'',locality:'',address:'',phone:'',hours:'09:00 AM – 09:00 PM',image:null,delivery:false,deliveryFee:'40',newCategory:''},
@@ -548,19 +548,49 @@ function notifClick(email,notifId){
   n.read=true;
   cloud(()=>window.api.markRead(n.id));
   st.showNotifications=false;
-  const link=n.link;
-  if(link){
-    if(st.view==='customer'){
-      st.cBizId=null;st.cType=null;st.cCategory=null;st.cItemDetail=null;
-      st.cTab=link.tab||'orders';
-    }else if(st.view==='owner'){
-      st.oTab=link.tab||'dashboard';
-      st.oExpandedOrderId=link.orderId||null;
-      if(link.bizId&&oSession())oSession().activeBizId=link.bizId;
-    }
+  if(n.link)openLink(n.link);else render();
+}
+
+// Opens the page (and order) a notification points to.
+function openLink(link){
+  st.showNotifications=false;st.showLocationModal=false;
+  if(st.view==='customer'){
+    st.cBizId=null;st.cType=null;st.cCategory=null;st.cItemDetail=null;
+    st.cTab=link.tab||'orders';st.cHighlightOrder=link.orderId||null;
+  }else if(st.view==='owner'){
+    st.oTab=link.tab||'orders';st.oShowVerify=false;
+    st.oExpandedOrderId=link.orderId||null;
+    if(link.bizId&&oSession())oSession().activeBizId=link.bizId;
   }
   render();
+  if(link.orderId)setTimeout(()=>document.querySelector(`[data-order="${CSS.escape(link.orderId)}"]`)?.scrollIntoView({block:'center'}),100);
 }
+
+// A tapped push notification: either a message from the service worker, or ?go= on a fresh start.
+let _pendingLink=null;
+try{
+  const url=new URL(location.href),go=url.searchParams.get('go');
+  if(go){_pendingLink=JSON.parse(go);url.searchParams.delete('go');history.replaceState(history.state,'',url);}
+}catch(e){console.warn('Bad link:',e);}
+function openPendingLink(){
+  if(!_pendingLink||!(sessions.customer||sessions.owner))return;
+  const link=_pendingLink;_pendingLink=null;openLink(link);
+}
+function beep(){
+  try{
+    const a=new (window.AudioContext||window.webkitAudioContext)();
+    [0,0.22].forEach(t=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=880;g.gain.value=0.25;o.connect(g);g.connect(a.destination);o.start(a.currentTime+t);o.stop(a.currentTime+t+0.15);});
+    setTimeout(()=>a.close(),700);
+  }catch(e){}
+}
+navigator.serviceWorker?.addEventListener('message',async e=>{
+  if(e.data?.type==='push'&&document.visibilityState==='visible'){beep();scheduleRefresh();}
+  if(e.data?.type==='open'){
+    _pendingLink=e.data.link||{tab:'orders'};
+    await loadCloudData(); // so a brand new order is there to show
+    openPendingLink();
+  }
+});
 
 function toast(text,type){
   st.notification={text,type:type||'success'};render();
@@ -1914,7 +1944,7 @@ function renderOrders(){
     ${!myRes.length?`<div class="empty-state" style="padding:24px;">No orders yet.</div>`:''}
     ${myRes.map(res=>{
       const isDel=res.fulfillment==='delivery';
-      return`<div class="order-card">
+      return`<div class="order-card ${st.cHighlightOrder===res.id?'expanded':''}" data-order="${res.id}">
         <div class="top"><div>
           <h4 style="font-size:12px;font-weight:800;color:#fff;margin:0;">${esc(res.bizName)} <span style="font-size:8px;font-weight:800;padding:2px 6px;border-radius:5px;background:${isDel?'rgba(59,130,246,0.15)':'var(--green-dim2)'};color:${isDel?'#60a5fa':HULU};">${isDel?'Delivery':'Pickup'}</span></h4>
           <span class="small-muted">${new Date(res.timestamp).toLocaleDateString()}</span></div>
@@ -1934,7 +1964,7 @@ function renderOrders(){
     }).join('')}
     <div class="section-title">Service Bookings</div>
     ${!myBook.length?`<div class="empty-state" style="padding:24px;">No bookings yet.</div>`:''}
-    ${myBook.map(bk=>`<div class="order-card">
+    ${myBook.map(bk=>`<div class="order-card ${st.cHighlightOrder===bk.id?'expanded':''}" data-order="${bk.id}">
       <div class="top"><div><h4 style="font-size:12px;font-weight:800;color:#fff;margin:0;">${esc(bk.bizName)}</h4><p style="font-size:11px;font-weight:700;color:#d4d4d8;margin:2px 0 0;">${esc(bk.svcName)}</p></div>
         <div style="display:flex;align-items:center;gap:6px;">
           <span class="pill ${pillClass(bk.status)}">${esc(bk.status)}</span>
@@ -2169,7 +2199,7 @@ function renderOwnerOrderCard(res){
   const accentBg=isDel?'rgba(59,130,246,0.15)':'var(--green-dim2)';
   const showDeliveryGate=st.oDeliveryGateId===res.id;
   const showPickupGate=st.oPickupGateId===res.id;
-  return`<div class="order-card ${isExpanded?'expanded':''}" onclick="st.oExpandedOrderId=st.oExpandedOrderId==='${res.id}'?null:'${res.id}';render()">
+  return`<div class="order-card ${isExpanded?'expanded':''}" data-order="${res.id}" onclick="st.oExpandedOrderId=st.oExpandedOrderId==='${res.id}'?null:'${res.id}';render()">
     <div class="top">
       <div style="min-width:0;">
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
@@ -2276,7 +2306,7 @@ function renderBookGate(bk){
 
 function renderOwnerBookCard(bk){
   const isExpanded=st.oExpandedOrderId===bk.id;
-  return`<div class="order-card ${isExpanded?'expanded':''}" onclick="st.oExpandedOrderId=st.oExpandedOrderId==='${bk.id}'?null:'${bk.id}';render()">
+  return`<div class="order-card ${isExpanded?'expanded':''}" data-order="${bk.id}" onclick="st.oExpandedOrderId=st.oExpandedOrderId==='${bk.id}'?null:'${bk.id}';render()">
     <div class="top">
       <div style="min-width:0;">
         <span style="font-size:12px;font-weight:800;color:#fff;display:block;">${esc(bk.svcName)}</span>
@@ -2646,6 +2676,7 @@ async function restoreSession(authUser){
     if(!profile)return;
     loginUser(profile);
     await loadCloudData();render();
+    openPendingLink();
   }catch(e){console.warn('Session restore:',e);}
   finally{_restoring=false;}
 }

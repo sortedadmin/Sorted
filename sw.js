@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sorted-cache-v2';
+const CACHE_NAME = 'sorted-cache-v3';
 const APP_SHELL = [
   './',
   './index.html',
@@ -34,22 +34,33 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data.json(); } catch (e) {}
-  event.waitUntil(
+  event.waitUntil(Promise.all([
     self.registration.showNotification(data.title || 'SORTED', {
       body: data.body || '',
       icon: './icon-192.png',
-      badge: './icon-192.png'
-    })
-  );
+      badge: './icon-192.png',
+      silent: false,
+      vibrate: [200, 100, 200],
+      tag: data.id || 'sorted',
+      renotify: true,
+      data: { link: data.link || null }
+    }),
+    // An open app also plays its own beep
+    self.clients.matchAll({ type: 'window' }).then((list) =>
+      list.forEach((c) => c.postMessage({ type: 'push' })))
+  ]));
 });
 
-// Tapping a notification brings the app to the front
+// Tapping a notification opens the order it is about
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  const link = (event.notification.data && event.notification.data.link) || { tab: 'orders' };
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
       const open = list.find((c) => c.url.startsWith(self.registration.scope));
-      return open ? open.focus() : self.clients.openWindow('./');
+      if (!open) return self.clients.openWindow('./?go=' + encodeURIComponent(JSON.stringify(link)));
+      open.postMessage({ type: 'open', link });
+      return open.focus();
     })
   );
 });
