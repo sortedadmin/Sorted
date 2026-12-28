@@ -937,7 +937,8 @@ async function handleForgotPassword(){
   }catch(err){
     st.authBusy=false;
     const c=err&&err.code||'';
-    st.authError=c.includes('email_address_invalid')||c.includes('validation_failed')?'Please enter a valid email address.':c.includes('rate_limit')?'Too many emails sent. Please try again later.':'Could not send reset email. Please try again.';
+    const wait=/after (\d+) seconds?/.exec(err&&err.message||'');
+    st.authError=c.includes('email_address_invalid')||c.includes('validation_failed')?'Please enter a valid email address.':c.includes('rate_limit')?(wait?`Please wait ${wait[1]} seconds, then try again.`:'Too many emails sent. Please try again later.'):'Could not send reset email. Please try again.';
     render();
   }
 }
