@@ -27,7 +27,14 @@ def tap(label):
 adb('install', '-r', 'build/app/outputs/flutter-apk/app-release.apk')
 adb('logcat', '-c')
 adb('shell', 'am', 'start', '-W', '-n', f'{PKG}/.MainActivity')
-time.sleep(25)
+time.sleep(60)  # a freshly booted test phone needs a while before Google services work
+if 'responding' in screen():
+    tap('Wait')
+adb('shell', 'am', 'force-stop', PKG)
+adb('shell', 'am', 'start', '-W', '-n', f'{PKG}/.MainActivity')
+time.sleep(30)
+if 'responding' in screen():
+    tap('Wait')
 shot('1-login')
 if tap('Continue as Guest'):
     time.sleep(8)
