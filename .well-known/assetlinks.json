@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls", "delegate_permission/common.get_login_creds"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.sortedindia.app",
+    "sha256_cert_fingerprints": ["8A:68:D8:B6:2A:A0:CE:C5:C7:95:E4:38:AA:E9:67:D0:45:07:5A:1B:C1:0E:D2:21:CE:A0:1B:01:51:76:DA:83"]
+  }
+}]
