@@ -190,9 +190,9 @@ class Photo extends StatelessWidget {
   }
 }
 
-List<String> photosOf(Row item) => [for (final p in (item['photos'] as List? ?? [])) '$p'];
-String? firstPhoto(Row item) => photosOf(item).isEmpty ? null : photosOf(item).first;
-String itemEmoji(Row item) => '${item['emoji'] ?? '📦'}';
+List<String> photosOf(Rec item) => [for (final p in (item['photos'] as List? ?? [])) '$p'];
+String? firstPhoto(Rec item) => photosOf(item).isEmpty ? null : photosOf(item).first;
+String itemEmoji(Rec item) => '${item['emoji'] ?? '📦'}';
 
 void viewPhoto(BuildContext context, String url) => push(
       context,

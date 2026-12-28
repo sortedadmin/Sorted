@@ -70,12 +70,12 @@ class BuyerShell extends StatelessWidget {
       });
 }
 
-String ratingText(Row b) => (b['reviews_count'] ?? 0) == 0 ? 'New' : '${b['rating']}';
+String ratingText(Rec b) => (b['reviews_count'] ?? 0) == 0 ? 'New' : '${b['rating']}';
 
 class BizRow extends StatelessWidget {
   const BizRow(this.app, this.b, {super.key});
   final AppState app;
-  final Row b;
+  final Rec b;
   @override
   Widget build(BuildContext context) => Panel(
         padding: 10,
@@ -99,10 +99,10 @@ class BizRow extends StatelessWidget {
 class BizTile extends StatelessWidget {
   const BizTile(this.app, this.b, {super.key});
   final AppState app;
-  final Row b;
+  final Rec b;
   @override
   Widget build(BuildContext context) {
-    final items = b['items'] as List<Row>;
+    final items = b['items'] as List<Rec>;
     final sub = b['type'] == 'services'
         ? (items.isEmpty ? 'No services yet' : 'From ${money(items.map((i) => num0(i['price'])).reduce((a, c) => a < c ? a : c))}')
         : [if (b['delivery_enabled'] == true) 'Delivery', '${b['hours'] ?? ''}'].join(' · ');
@@ -216,7 +216,7 @@ class CategoryPage extends StatelessWidget {
       });
 }
 
-Future<void> book(BuildContext context, AppState app, Row b, Row item) async {
+Future<void> book(BuildContext context, AppState app, Rec b, Rec item) async {
   if (app.me == null) {
     toast('Please log in or create an account to continue.');
     app.leaveGuest();
@@ -269,7 +269,7 @@ Future<void> book(BuildContext context, AppState app, Row b, Row item) async {
 class QtyBox extends StatelessWidget {
   const QtyBox(this.app, this.b, this.item, {super.key});
   final AppState app;
-  final Row b, item;
+  final Rec b, item;
   @override
   Widget build(BuildContext context) {
     final q = app.cart['${b['id']}']?['${item['id']}'] ?? 0;
@@ -291,7 +291,7 @@ class ShopPage extends StatelessWidget {
   Widget build(BuildContext context) => Live(app, (context) {
         final b = app.biz(bizId);
         if (b == null) return Scaffold(appBar: AppBar(), body: const Empty('This shop is no longer available.'));
-        final items = b['items'] as List<Row>;
+        final items = b['items'] as List<Rec>;
         final products = b['type'] == 'products';
         final reviews = app.reviews.where((r) => r['business_id'] == bizId && r['item_id'] == null).toList();
         final saved = app.saved.contains(bizId);
@@ -386,7 +386,7 @@ class ReviewList extends StatelessWidget {
   final AppState app;
   final String bizId;
   final String? itemId;
-  final List<Row> reviews;
+  final List<Rec> reviews;
 
   Future<void> write(BuildContext context) async {
     var stars = 5;
@@ -441,7 +441,7 @@ class ItemPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Live(app, (context) {
         final b = app.biz(bizId);
-        final found = (b?['items'] as List<Row>? ?? []).where((i) => i['id'] == itemId);
+        final found = (b?['items'] as List<Rec>? ?? []).where((i) => i['id'] == itemId);
         if (b == null || found.isEmpty) return Scaffold(appBar: AppBar(), body: const Empty('This item is no longer available.'));
         final item = found.first;
         final products = b['type'] == 'products';
@@ -489,12 +489,12 @@ class _SearchTabState extends State<SearchTab> {
   Widget build(BuildContext context) {
     final app = widget.app;
     bool has(dynamic s) => '${s ?? ''}'.toLowerCase().contains(q);
-    final shops = q.isEmpty ? <Row>[] : app.nearby.where((b) => has(b['name']) || has(b['description']) || has(b['category'])).toList();
+    final shops = q.isEmpty ? <Rec>[] : app.nearby.where((b) => has(b['name']) || has(b['description']) || has(b['category'])).toList();
     final items = q.isEmpty
-        ? <(Row, Row)>[]
+        ? <(Rec, Rec)>[]
         : [
             for (final b in app.nearby)
-              for (final i in b['items'] as List<Row>)
+              for (final i in b['items'] as List<Rec>)
                 if (has(i['name'])) (b, i)
           ];
     return ListView(padding: const EdgeInsets.all(16), children: [
@@ -537,9 +537,9 @@ class _CartTabState extends State<CartTab> {
   final address = TextEditingController(), phone = TextEditingController(), notes = TextEditingController();
   bool busy = false;
 
-  bool delivers(Row b) => b['delivery_enabled'] == true && widget.app.fulfilment['${b['id']}'] == 'delivery';
+  bool delivers(Rec b) => b['delivery_enabled'] == true && widget.app.fulfilment['${b['id']}'] == 'delivery';
 
-  Future<void> place(List<Row> shops) async {
+  Future<void> place(List<Rec> shops) async {
     final app = widget.app;
     if (shops.any(delivers) && (address.text.trim().isEmpty || phone.text.trim().isEmpty)) {
       return toast('Enter delivery address & phone', error: true);
@@ -587,7 +587,7 @@ class _CartTabState extends State<CartTab> {
     final cards = <Widget>[];
     for (final b in shops) {
       final id = '${b['id']}';
-      final items = (b['items'] as List<Row>).where((i) => app.cart[id]!.containsKey(i['id'])).toList();
+      final items = (b['items'] as List<Rec>).where((i) => app.cart[id]!.containsKey(i['id'])).toList();
       var sub = items.fold(0.0, (s, i) => s + num0(i['price']) * app.cart[id]!['${i['id']}']!);
       if (delivers(b)) sub += num0(b['delivery_fee']);
       total += sub;
@@ -662,7 +662,7 @@ class OrderItems extends StatelessWidget {
       });
 }
 
-Future<void> shareInvoice(AppState app, Row r, bool booking) {
+Future<void> shareInvoice(AppState app, Rec r, bool booking) {
   final b = app.biz('${r['business_id']}');
   final lines = [
     'SORTED — Invoice',
@@ -686,7 +686,7 @@ Future<void> shareInvoice(AppState app, Row r, bool booking) {
 class CancelButton extends StatefulWidget {
   const CancelButton(this.app, this.r, this.booking, {super.key});
   final AppState app;
-  final Row r;
+  final Rec r;
   final bool booking;
   @override
   State<CancelButton> createState() => _CancelButtonState();

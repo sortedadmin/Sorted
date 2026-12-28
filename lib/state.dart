@@ -29,7 +29,7 @@ String money(dynamic v) {
   return '₹${n == n.roundToDouble() ? n.round() : n.toStringAsFixed(2)}';
 }
 
-DateTime created(Row r) => DateTime.tryParse('${r['created_at']}')?.toLocal() ?? DateTime.now();
+DateTime created(Rec r) => DateTime.tryParse('${r['created_at']}')?.toLocal() ?? DateTime.now();
 String ymd(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 String clock(DateTime d) =>
     '${d.hour % 12 == 0 ? 12 : d.hour % 12}:${d.minute.toString().padLeft(2, '0')} ${d.hour < 12 ? 'AM' : 'PM'}';
@@ -76,9 +76,9 @@ class AppState extends ChangeNotifier {
   final Api api;
   final SharedPreferences prefs;
 
-  Row? me;
+  Rec? me;
   bool guest = false, recovering = false, loading = true, loadFailed = false;
-  List<Row> businesses = [], orders = [], bookings = [], notifications = [], reviews = [], categories = [];
+  List<Rec> businesses = [], orders = [], bookings = [], notifications = [], reviews = [], categories = [];
   Map<String, String> codes = {};
 
   late String district, locality;
@@ -301,14 +301,14 @@ class AppState extends ChangeNotifier {
   }
 
   // ── queries ──
-  Row? biz(String? id) {
+  Rec? biz(String? id) {
     for (final b in businesses) {
       if (b['id'] == id) return b;
     }
     return null;
   }
 
-  List<Row> get nearby {
+  List<Rec> get nearby {
     final d = district.toLowerCase(), l = locality.toLowerCase();
     return businesses.where((b) {
       if ('${b['district'] ?? ''}'.trim().toLowerCase() != d) return false;
@@ -316,21 +316,21 @@ class AppState extends ChangeNotifier {
     }).toList();
   }
 
-  List<Row> get myBiz => businesses.where((b) => b['owner_id'] == me?['id']).toList();
-  Row? get activeBiz {
+  List<Rec> get myBiz => businesses.where((b) => b['owner_id'] == me?['id']).toList();
+  Rec? get activeBiz {
     final mine = myBiz;
     if (mine.isEmpty) return null;
     return mine.firstWhere((b) => b['id'] == activeBizId, orElse: () => mine.first);
   }
 
-  List<Row> get myOrders => orders.where((o) => o['customer_id'] == me?['id']).toList();
-  List<Row> get myBookings => bookings.where((o) => o['customer_id'] == me?['id']).toList();
-  List<Row> get shopOrders {
+  List<Rec> get myOrders => orders.where((o) => o['customer_id'] == me?['id']).toList();
+  List<Rec> get myBookings => bookings.where((o) => o['customer_id'] == me?['id']).toList();
+  List<Rec> get shopOrders {
     final ids = myBiz.map((b) => b['id']).toSet();
     return orders.where((o) => ids.contains(o['business_id'])).toList();
   }
 
-  List<Row> get shopBookings {
+  List<Rec> get shopBookings {
     final ids = myBiz.map((b) => b['id']).toSet();
     return bookings.where((o) => ids.contains(o['business_id'])).toList();
   }
@@ -342,7 +342,7 @@ class AppState extends ChangeNotifier {
   int get cartCount => cart.values.fold(0, (s, c) => s + c.values.fold(0, (a, q) => a + q));
 
   // ── buyer actions ──
-  void qty(Row b, Row item, int delta) {
+  void qty(Rec b, Rec item, int delta) {
     if (me == null) {
       toast('Please log in or create an account to continue.');
       leaveGuest();
@@ -363,7 +363,7 @@ class AppState extends ChangeNotifier {
     changed();
   }
 
-  Future<void> openNotification(Row n) async {
+  Future<void> openNotification(Rec n) async {
     final link = n['link'] is Map ? n['link'] as Map : const {};
     final id = link['orderId']?.toString();
     highlight = id;

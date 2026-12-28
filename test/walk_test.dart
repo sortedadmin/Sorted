@@ -20,15 +20,15 @@ class FakeApi implements Api {
   Stream<AuthSignal> get auth => signals.stream;
 
   @override
-  Future<List<Row>> select(String table, {bool newestFirst = true}) async {
-    Row biz(String id, String type, String cat) => {
+  Future<List<Rec>> select(String table, {bool newestFirst = true}) async {
+    Rec biz(String id, String type, String cat) => {
           'id': id, 'owner_id': 'o1', 'name': 'A fairly long business name for $type', 'description': 'Everything you need',
           'type': type, 'category': cat, 'district': 'Keonjhar', 'locality': 'Telkoi', 'address': 'Main road near the bus stand',
           'contact': '9999999999', 'hours': '09:00 AM – 09:00 PM', 'status': 'Open', 'delivery_enabled': type == 'products',
           'delivery_fee': 40, 'rating': 4.5, 'reviews_count': 1, 'premium': true, 'created_at': now,
         };
     final item = {'id': 'i1', 'name': 'Basmati rice 5 kg', 'price': 450, 'qty': 2, 'image': '📦'};
-    Row order(String id, String status, String f) => {
+    Rec order(String id, String status, String f) => {
           'id': id, 'business_id': 'b1', 'business_name': 'Corner Store', 'customer_id': 'c1', 'customer_name': 'Asha Kumari Mohanty',
           'customer_phone': '8888888888', 'customer_email': 'asha@example.com', 'items': [item], 'total': 940, 'delivery_fee': 40,
           'fulfillment': f, 'delivery_address': {'address': 'Ward 4', 'phone': '8888888888', 'notes': 'Call first'},
@@ -56,17 +56,17 @@ class FakeApi implements Api {
       'handover_codes' => [
           {'order_id': 'o-2', 'code': '1234'}
         ],
-      _ => <Row>[],
+      _ => <Rec>[],
     };
   }
 
   @override
-  Future<Row?> profile(String id) async =>
+  Future<Rec?> profile(String id) async =>
       {'id': id, 'name': id == 'o1' ? 'Owner Person' : 'Asha Kumari', 'email': '$id@example.com', 'mobile': '9', 'role': id == 'o1' ? 'owner' : 'customer'};
   @override
   Future<void> signIn(String email, String password) async => uid = email.startsWith('owner') ? 'o1' : 'c1';
   @override
-  Future<bool> signUp(String email, String password, Row data) async => true;
+  Future<bool> signUp(String email, String password, Rec data) async => true;
   @override
   Future<void> sendReset(String email) async {}
   @override
@@ -74,15 +74,15 @@ class FakeApi implements Api {
   @override
   Future<void> signOut() async => uid = null;
   @override
-  Future<dynamic> rpc(String name, Row params) async {
+  Future<dynamic> rpc(String name, Rec params) async {
     calls.add(name);
     return name.startsWith('set_') ? 'OK' : null;
   }
 
   @override
-  Future<void> insert(String table, Row row) async => calls.add('insert $table');
+  Future<void> insert(String table, Rec row) async => calls.add('insert $table');
   @override
-  Future<void> update(String table, String id, Row row) async => calls.add('update $table');
+  Future<void> update(String table, String id, Rec row) async => calls.add('update $table');
   @override
   Future<void> delete(String table, String id) async => calls.add('delete $table');
   @override

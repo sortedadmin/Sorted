@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-typedef Row = Map<String, dynamic>;
+typedef Rec = Map<String, dynamic>;
 
 enum AuthSignal { signedIn, signedOut, recovery }
 
@@ -12,17 +12,17 @@ const redirectUrl = 'com.sortedindia.app://login-callback';
 abstract class Api {
   String? get userId;
   Stream<AuthSignal> get auth;
-  Future<List<Row>> select(String table, {bool newestFirst = true});
-  Future<Row?> profile(String id);
+  Future<List<Rec>> select(String table, {bool newestFirst = true});
+  Future<Rec?> profile(String id);
   Future<void> signIn(String email, String password);
   /// Returns true when the user still has to confirm their email.
-  Future<bool> signUp(String email, String password, Row data);
+  Future<bool> signUp(String email, String password, Rec data);
   Future<void> sendReset(String email);
   Future<void> updatePassword(String password);
   Future<void> signOut();
-  Future<dynamic> rpc(String name, Row params);
-  Future<void> insert(String table, Row row);
-  Future<void> update(String table, String id, Row row);
+  Future<dynamic> rpc(String name, Rec params);
+  Future<void> insert(String table, Rec row);
+  Future<void> update(String table, String id, Rec row);
   Future<void> delete(String table, String id);
   Future<void> clearNotifications();
   Future<String> upload(Uint8List bytes);
@@ -49,21 +49,21 @@ class SupabaseApi implements Api {
       });
 
   @override
-  Future<List<Row>> select(String table, {bool newestFirst = true}) async {
+  Future<List<Rec>> select(String table, {bool newestFirst = true}) async {
     final q = sb.from(table).select();
-    if (table == 'categories' || table == 'handover_codes') return List<Row>.from(await q);
-    return List<Row>.from(await q.order('created_at', ascending: !newestFirst));
+    if (table == 'categories' || table == 'handover_codes') return List<Rec>.from(await q);
+    return List<Rec>.from(await q.order('created_at', ascending: !newestFirst));
   }
 
   @override
-  Future<Row?> profile(String id) => sb.from('profiles').select().eq('id', id).maybeSingle();
+  Future<Rec?> profile(String id) => sb.from('profiles').select().eq('id', id).maybeSingle();
 
   @override
   Future<void> signIn(String email, String password) =>
       sb.auth.signInWithPassword(email: email, password: password);
 
   @override
-  Future<bool> signUp(String email, String password, Row data) async {
+  Future<bool> signUp(String email, String password, Rec data) async {
     final r = await sb.auth.signUp(email: email, password: password, data: data, emailRedirectTo: redirectUrl);
     if (r.user != null && (r.user!.identities?.isEmpty ?? false)) {
       throw const AuthException('Email already registered', code: 'user_already_exists');
@@ -81,14 +81,14 @@ class SupabaseApi implements Api {
   Future<void> signOut() => sb.auth.signOut();
 
   @override
-  Future<dynamic> rpc(String name, Row params) => sb.rpc(name, params: params);
+  Future<dynamic> rpc(String name, Rec params) => sb.rpc(name, params: params);
 
   @override
-  Future<void> insert(String table, Row row) => sb.from(table).insert(row);
+  Future<void> insert(String table, Rec row) => sb.from(table).insert(row);
 
   // Row Level Security can silently match no row, so ask for the changed rows back.
   @override
-  Future<void> update(String table, String id, Row row) async {
+  Future<void> update(String table, String id, Rec row) async {
     final r = await sb.from(table).update(row).eq('id', id).select('id');
     if (r.isEmpty) throw Denied();
   }

@@ -66,7 +66,7 @@ void go(AppState app, int tab) {
   app.changed();
 }
 
-Future<void> shareShop(Row b) async {
+Future<void> shareShop(Rec b) async {
   final url = 'https://sortedindia.pages.dev/?business=${b['id']}';
   final text = '${b['name']} 🛍️\n${b['type'] == 'services' ? 'Book' : 'Order'} online on SORTED:\n$url';
   // Some apps drop the caption, so the link is also copied ready to paste.
@@ -143,7 +143,7 @@ class Dashboard extends StatelessWidget {
     final best = sold.values.toList()..sort((a, b) => b.$2 - a.$2);
     final low = [
       for (final b in mine)
-        for (final i in b['items'] as List<Row>)
+        for (final i in b['items'] as List<Rec>)
           if (b['type'] == 'products' && i['stock'] != null && num0(i['stock']) <= 5) (b, i)
     ];
     const week = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -239,7 +239,7 @@ class BusinessesTab extends StatelessWidget {
   const BusinessesTab(this.app, {super.key});
   final AppState app;
 
-  Future<void> changeCover(Row b) async {
+  Future<void> changeCover(Rec b) async {
     final bytes = await pickPhoto();
     if (bytes == null) return;
     toast('Uploading…');
@@ -302,14 +302,14 @@ class BusinessesTab extends StatelessWidget {
 class BusinessForm extends StatefulWidget {
   const BusinessForm(this.app, {super.key, this.edit});
   final AppState app;
-  final Row? edit;
+  final Rec? edit;
   @override
   State<BusinessForm> createState() => _BusinessFormState();
 }
 
 class _BusinessFormState extends State<BusinessForm> {
   static const addNew = '＋ Add new…';
-  late final Row e = widget.edit ?? {};
+  late final Rec e = widget.edit ?? {};
   TextEditingController text(String key, [String fallback = '']) => TextEditingController(text: '${e[key] ?? fallback}');
   late final name = text('name'),
       desc = text('description'),
@@ -458,7 +458,7 @@ class CatalogTab extends StatelessWidget {
     if (b == null) {
       return ListView(children: [Empty('Register a business first.', action: 'Go to Businesses', onAction: () => go(app, 1))]);
     }
-    final items = b['items'] as List<Row>;
+    final items = b['items'] as List<Rec>;
     return ListView(padding: const EdgeInsets.all(16), children: [
       if (app.myBiz.length > 1) ...[bizPicker(app), const SizedBox(height: 8)],
       Heading('Catalog — ${b['name']}',
@@ -495,14 +495,14 @@ class CatalogTab extends StatelessWidget {
 class ItemForm extends StatefulWidget {
   const ItemForm(this.app, this.biz, {super.key, this.edit});
   final AppState app;
-  final Row biz;
-  final Row? edit;
+  final Rec biz;
+  final Rec? edit;
   @override
   State<ItemForm> createState() => _ItemFormState();
 }
 
 class _ItemFormState extends State<ItemForm> {
-  late final Row e = widget.edit ?? {};
+  late final Rec e = widget.edit ?? {};
   late final bool products = widget.biz['type'] == 'products';
   late final name = TextEditingController(text: '${e['name'] ?? ''}'),
       price = TextEditingController(text: e['price'] == null ? '' : money(e['price']).substring(1)),
@@ -683,7 +683,7 @@ class SellerOrders extends StatelessWidget {
 class SellerCard extends StatefulWidget {
   const SellerCard(this.app, this.r, this.booking, {super.key});
   final AppState app;
-  final Row r;
+  final Rec r;
   final bool booking;
   @override
   State<SellerCard> createState() => _SellerCardState();
