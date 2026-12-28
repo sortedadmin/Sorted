@@ -20,7 +20,13 @@ jobs:
         id: key
         run: |
           if [ -n "$SIGNING_KEY" ]; then
-            echo "$SIGNING_KEY" | base64 -d > "$RUNNER_TEMP/key.p12"
+            CLEAN=$(printf '%s' "$SIGNING_KEY" | tr -d '[:space:]')
+            if ! printf '%s' "$CLEAN" | base64 -d > "$RUNNER_TEMP/key.p12" 2>/dev/null || [ ${#CLEAN} -ne 3488 ]; then
+              echo "::error::SIGNING_KEY is ${#CLEAN} characters, expected 3488. Paste it again."; exit 1
+            fi
+            if ! keytool -list -keystore "$RUNNER_TEMP/key.p12" -storepass "$SIGNING_PASSWORD" >/dev/null 2>&1; then
+              echo "::error::SIGNING_PASSWORD (${#SIGNING_PASSWORD} characters, expected 24) does not open the key."; exit 1
+            fi
             echo "KEYSTORE_FILE=$RUNNER_TEMP/key.p12" >> "$GITHUB_ENV"
             echo "name=SORTED-app" >> "$GITHUB_OUTPUT"
           else
