@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'api.dart';
 import 'auth.dart';
 import 'buyer.dart';
+import 'push.dart';
 import 'seller.dart';
 import 'state.dart';
 import 'ui.dart';
@@ -19,6 +20,7 @@ Future<void> main() async {
   final app = AppState(SupabaseApi(), await SharedPreferences.getInstance());
   runApp(SortedApp(app));
   await app.start();
+  await startPush(app);
 }
 
 class SortedApp extends StatelessWidget {

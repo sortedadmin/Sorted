@@ -38,7 +38,7 @@ if tap('Continue as Guest'):
             shot('4-shops')
 
 log = adb('logcat', '-d').decode(errors='ignore').splitlines()
-bad = [l[19:260] for l in log if re.search(r'FATAL|AndroidRuntime|E/flutter|E flutter|load failed', l)]
+bad = [l[19:260] for l in log if re.search(r'FATAL|E/flutter|E flutter|load failed|push:', l)]
 if bad:
     print('::notice title=log::' + '%0A'.join(bad[:40]).replace('\r', ''))
 alive = adb('shell', 'pidof', PKG).strip()

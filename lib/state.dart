@@ -95,6 +95,9 @@ class AppState extends ChangeNotifier {
   String? highlight;
   String? activeBizId;
 
+  /// Set by push alerts, to unregister this phone while still signed in.
+  Future<void> Function()? beforeLogout;
+
   StreamSubscription<AuthSignal>? _auth;
   Timer? _debounce;
 
@@ -233,6 +236,9 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    try {
+      await beforeLogout?.call().timeout(const Duration(seconds: 4));
+    } catch (_) {}
     _clearSession();
     _home();
     notifyListeners();
