@@ -341,7 +341,8 @@ window.api={
   linkError:()=>linkParams.get('error_code'),
   inRecovery:hasRecovery,
   recoveryReady:async()=>{ const on=hasRecovery()&&!!(await currentUser()); if(!on)setRecovery(false); return on; },
-  endRecovery:async()=>{ setRecovery(false); await sb.auth.signOut(); },
+  // The flag is cleared only after sign-out, so nothing can log this reset session in meanwhile.
+  endRecovery:async()=>{ try{ await sb.auth.signOut(); }finally{ setRecovery(false); } },
   getProfile:async(id)=>ok(await sb.from('profiles').select('*').eq('id',id).maybeSingle()),
   deleteBiz:async(id)=>changed(await sb.from('businesses').delete().eq('id',id).select('id')),
   deleteItem:async(id)=>changed(await sb.from('items').delete().eq('id',id).select('id')),
@@ -957,10 +958,11 @@ function renderNewPassword(){
     <button onclick="cancelNewPassword()" style="background:none;border:0;color:var(--muted);font-size:11px;font-weight:800;padding:14px 0 0;">Cancel</button>
   </div>`;
 }
-function leaveNewPassword(message){
+async function leaveNewPassword(message){
+  st.authBusy=true;render();
+  await window.api.endRecovery().catch(()=>{});
   st.recovering=false;st.authBusy=false;st.newPass={a:'',b:''};
   st.view='auth';st.authScreen='login';st.authError=message;
-  window.api.endRecovery().catch(()=>{});
   render();
 }
 function cancelNewPassword(){leaveNewPassword('');}
