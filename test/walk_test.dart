@@ -209,6 +209,8 @@ void main() {
     await tap(t, find.text('Confirm Picked Up'));
     await t.enterText(find.byType(TextField), '1234');
     await tap(t, find.text('Confirm'));
+    await t.drag(find.byType(Scrollable).first, const Offset(0, 4000)); // back to the top
+    await t.pumpAndSettle();
     await tap(t, find.textContaining('Services'));
     await tap(t, tab('Profile'));
     await finish(t);

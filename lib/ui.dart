@@ -138,7 +138,11 @@ class Line extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 3),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(left, style: TextStyle(color: bold ? null : muted(context), fontWeight: bold ? FontWeight.w800 : FontWeight.w500)),
+          // A long label wraps instead of pushing the value off the screen.
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.5),
+            child: Text(left, style: TextStyle(color: bold ? null : muted(context), fontWeight: bold ? FontWeight.w800 : FontWeight.w500)),
+          ),
           const SizedBox(width: 12),
           Expanded(child: Text(right, textAlign: TextAlign.right, style: TextStyle(fontWeight: bold ? FontWeight.w900 : FontWeight.w700))),
         ]),
