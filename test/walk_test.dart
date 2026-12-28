@@ -1,0 +1,228 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:app/api.dart';
+import 'package:app/main.dart';
+import 'package:app/state.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class FakeApi implements Api {
+  String? uid;
+  final signals = StreamController<AuthSignal>.broadcast();
+  final calls = <String>[];
+  final now = DateTime.now().toIso8601String();
+
+  @override
+  String? get userId => uid;
+  @override
+  Stream<AuthSignal> get auth => signals.stream;
+
+  @override
+  Future<List<Row>> select(String table, {bool newestFirst = true}) async {
+    Row biz(String id, String type, String cat) => {
+          'id': id, 'owner_id': 'o1', 'name': 'A fairly long business name for $type', 'description': 'Everything you need',
+          'type': type, 'category': cat, 'district': 'Keonjhar', 'locality': 'Telkoi', 'address': 'Main road near the bus stand',
+          'contact': '9999999999', 'hours': '09:00 AM – 09:00 PM', 'status': 'Open', 'delivery_enabled': type == 'products',
+          'delivery_fee': 40, 'rating': 4.5, 'reviews_count': 1, 'premium': true, 'created_at': now,
+        };
+    final item = {'id': 'i1', 'name': 'Basmati rice 5 kg', 'price': 450, 'qty': 2, 'image': '📦'};
+    Row order(String id, String status, String f) => {
+          'id': id, 'business_id': 'b1', 'business_name': 'Corner Store', 'customer_id': 'c1', 'customer_name': 'Asha Kumari Mohanty',
+          'customer_phone': '8888888888', 'customer_email': 'asha@example.com', 'items': [item], 'total': 940, 'delivery_fee': 40,
+          'fulfillment': f, 'delivery_address': {'address': 'Ward 4', 'phone': '8888888888', 'notes': 'Call first'},
+          'status': status, 'created_at': now,
+        };
+    return switch (table) {
+      'businesses' => [biz('b1', 'products', 'Grocery'), biz('b2', 'services', 'Repairs')],
+      'items' => [
+          {'id': 'i1', 'business_id': 'b1', 'name': 'Basmati rice 5 kg', 'price': 450, 'stock': 3, 'emoji': '📦', 'photos': <String>[]},
+          {'id': 's1', 'business_id': 'b2', 'name': 'Fan repair', 'price': 200, 'duration': '45 mins', 'emoji': '🔧', 'photos': <String>[]},
+        ],
+      'reviews' => [
+          {'id': 'r1', 'business_id': 'b1', 'item_id': null, 'customer_name': 'Ravi', 'rating': 5, 'comment': 'Great shop'}
+        ],
+      'orders' => [order('o-1', 'Pending', 'delivery'), order('o-2', 'Ready for Pickup', 'pickup'), order('o-3', 'Picked Up', 'pickup')],
+      'bookings' => [
+          {
+            'id': 'k1', 'business_id': 'b2', 'business_name': 'Fix It', 'service_id': 's1', 'service_name': 'Fan repair', 'price': 200,
+            'customer_id': 'c1', 'customer_name': 'Asha', 'date': '2027-01-02', 'time': '10:30 AM', 'status': 'Scheduled', 'created_at': now,
+          }
+        ],
+      'notifications' => [
+          {'id': 'n1', 'title': 'Order update', 'message': 'Ready', 'read': false, 'link': {'orderId': 'o-2'}, 'created_at': now}
+        ],
+      'handover_codes' => [
+          {'order_id': 'o-2', 'code': '1234'}
+        ],
+      _ => <Row>[],
+    };
+  }
+
+  @override
+  Future<Row?> profile(String id) async =>
+      {'id': id, 'name': id == 'o1' ? 'Owner Person' : 'Asha Kumari', 'email': '$id@example.com', 'mobile': '9', 'role': id == 'o1' ? 'owner' : 'customer'};
+  @override
+  Future<void> signIn(String email, String password) async => uid = email.startsWith('owner') ? 'o1' : 'c1';
+  @override
+  Future<bool> signUp(String email, String password, Row data) async => true;
+  @override
+  Future<void> sendReset(String email) async {}
+  @override
+  Future<void> updatePassword(String password) async => calls.add('password');
+  @override
+  Future<void> signOut() async => uid = null;
+  @override
+  Future<dynamic> rpc(String name, Row params) async {
+    calls.add(name);
+    return name.startsWith('set_') ? 'OK' : null;
+  }
+
+  @override
+  Future<void> insert(String table, Row row) async => calls.add('insert $table');
+  @override
+  Future<void> update(String table, String id, Row row) async => calls.add('update $table');
+  @override
+  Future<void> delete(String table, String id) async => calls.add('delete $table');
+  @override
+  Future<void> clearNotifications() async {}
+  @override
+  Future<String> upload(Uint8List bytes) async => 'x';
+  @override
+  void subscribe(void Function() onChange) {}
+}
+
+void main() {
+  late FakeApi api;
+  late AppState app;
+
+  Future<void> boot(WidgetTester t) async {
+    t.view.physicalSize = const Size(1170, 2532);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    // The test font is far wider than a phone's, so only report overflows.
+    final report = FlutterError.onError!;
+    FlutterError.onError = (d) => '${d.exception}'.contains('overflowed') ? debugPrint('OVERFLOW ${d.exception}') : report(d);
+    addTearDown(() => FlutterError.onError = report);
+    SharedPreferences.setMockInitialValues({'locality': ''});
+    api = FakeApi();
+    app = AppState(api, await SharedPreferences.getInstance());
+    await t.pumpWidget(SortedApp(app));
+    await app.start();
+    await t.pumpAndSettle();
+  }
+
+  Future<void> tap(WidgetTester t, Finder f) async {
+    messenger.currentState?.removeCurrentSnackBar(); // so a message never covers the target
+    await t.pumpAndSettle();
+    if (f.evaluate().isEmpty && find.byType(Scrollable).evaluate().isNotEmpty) {
+      await t.scrollUntilVisible(f, 200, scrollable: find.byType(Scrollable).first);
+    }
+    await t.ensureVisible(f.first);
+    await t.pumpAndSettle();
+    await t.tap(f.first);
+    await t.pumpAndSettle(const Duration(milliseconds: 100));
+  }
+
+  Future<void> back(WidgetTester t) async {
+    navigator.currentState!.pop();
+    await t.pumpAndSettle();
+  }
+
+  Finder tab(String label) => find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
+
+  Future<void> finish(WidgetTester t) async {
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(minutes: 3));
+  }
+
+  testWidgets('buyer walks every screen', (t) async {
+    await boot(t);
+    expect(find.text('Continue as Guest'), findsOneWidget);
+    await app.login('asha@example.com', 'secret1');
+    await t.pumpAndSettle();
+    await tap(t, find.text('PRODUCTS'));
+    await tap(t, find.text('Grocery'));
+    await tap(t, find.text('A fairly long business name for products'));
+    await tap(t, find.text('Basmati rice 5 kg'));
+    await tap(t, find.text('Add'));
+    app.tab = 2;
+    navigator.currentState!.popUntil((r) => r.isFirst);
+    app.changed();
+    await t.pumpAndSettle();
+    await tap(t, find.textContaining('Delivery +'));
+    await tap(t, find.text('Place Order'));
+    expect(find.text('Enter delivery address & phone'), findsOneWidget);
+    await tap(t, find.text('Self Pickup'));
+    await tap(t, find.text('Place Order'));
+    expect(api.calls, contains('place_order'));
+    await tap(t, tab('Orders'));
+    await tap(t, find.text('Services'));
+    await tap(t, tab('Search'));
+    await t.enterText(find.byType(TextField), 'fan');
+    await t.pumpAndSettle();
+    await tap(t, find.text('Fan repair'));
+    await tap(t, find.text('Book This Service'));
+    await tap(t, find.text('Request Booking'));
+    expect(api.calls, contains('create_booking'));
+    await tap(t, find.byTooltip('Notifications'));
+    await tap(t, find.text('Order update'));
+    await tap(t, tab('Profile'));
+    await tap(t, find.text('Saved'));
+    await back(t);
+    await tap(t, tab('Home'));
+    await finish(t);
+  });
+
+  testWidgets('guest can browse', (t) async {
+    await boot(t);
+    await tap(t, find.text('Continue as Guest'));
+    await tap(t, find.text('SERVICES'));
+    await tap(t, find.text('Repairs'));
+    await tap(t, find.text('A fairly long business name for services'));
+    await tap(t, find.text('Book'));
+    expect(find.text('Continue as Guest'), findsOneWidget);
+    await finish(t);
+  });
+
+  testWidgets('seller walks every screen', (t) async {
+    await boot(t);
+    await app.login('owner@example.com', 'secret1');
+    await t.pumpAndSettle();
+    expect(find.text("Today's Sales"), findsOneWidget);
+    await tap(t, tab('Businesses'));
+    await tap(t, find.text('Add'));
+    await back(t);
+    await tap(t, find.text('Edit'));
+    await tap(t, find.text('Save'));
+    expect(api.calls, contains('update businesses'));
+    await tap(t, tab('Products'));
+    await tap(t, find.byTooltip('Edit'));
+    await tap(t, find.text('Save'));
+    expect(api.calls, contains('update items'));
+    await tap(t, tab('Orders'));
+    await tap(t, find.text('Accept'));
+    expect(api.calls, contains('set_order_status'));
+    await tap(t, find.text('Ready for Pickup'));
+    await tap(t, find.text('Confirm Picked Up'));
+    await t.enterText(find.byType(TextField), '1234');
+    await tap(t, find.text('Confirm'));
+    await tap(t, find.textContaining('Services'));
+    await tap(t, tab('Profile'));
+    await finish(t);
+  });
+
+  testWidgets('password reset asks for a new password', (t) async {
+    await boot(t);
+    api.signals.add(AuthSignal.recovery);
+    await t.pumpAndSettle();
+    expect(find.text('Set a new password'), findsOneWidget);
+    await t.enterText(find.byType(TextField).at(0), 'newpass1');
+    await t.enterText(find.byType(TextField).at(1), 'newpass1');
+    await tap(t, find.text('Save New Password'));
+    expect(api.calls, contains('password'));
+    expect(find.text('Log In'), findsWidgets);
+    await finish(t);
+  });
+}

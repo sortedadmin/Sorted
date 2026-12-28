@@ -1,0 +1,23 @@
+name: app
+description: SORTED - Everything Around You
+publish_to: none
+version: 2.0.0+10
+
+environment:
+  sdk: ^3.5.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  supabase_flutter: ^2.8.0
+  shared_preferences: ^2.3.0
+  image_picker: ^1.1.0
+  share_plus: ">=11.0.0 <14.0.0"
+  http: ^1.2.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true

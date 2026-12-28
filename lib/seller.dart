@@ -1,0 +1,775 @@
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
+import 'package:image_picker/image_picker.dart';
+import 'package:share_plus/share_plus.dart';
+
+import 'api.dart';
+import 'buyer.dart';
+import 'locations.dart';
+import 'state.dart';
+import 'ui.dart';
+
+class SellerShell extends StatelessWidget {
+  const SellerShell(this.app, {super.key});
+  final AppState app;
+
+  @override
+  Widget build(BuildContext context) => Live(app, (context) {
+        final tab = app.tab.clamp(0, 4);
+        return PopScope(
+          canPop: tab == 0,
+          onPopInvokedWithResult: (popped, _) {
+            if (!popped) go(app, 0);
+          },
+          child: Scaffold(
+            appBar: AppBar(title: const Logo(), actions: [Bell(app)]),
+            body: switch (tab) {
+              0 => Dashboard(app),
+              1 => BusinessesTab(app),
+              2 => CatalogTab(app),
+              3 => SellerOrders(app),
+              _ => AccountSection(app, 'Business Owner', extra: [
+                  Panel(
+                    child: Column(children: [
+                      Line('Businesses', '${app.myBiz.length}', bold: true),
+                      Line('Total Orders', '${app.shopOrders.length + app.shopBookings.length}', bold: true),
+                    ]),
+                  ),
+                ]),
+            },
+            bottomNavigationBar: NavigationBar(
+              selectedIndex: tab,
+              onDestinationSelected: (i) {
+                app.highlight = null;
+                go(app, i);
+              },
+              destinations: [
+                const NavigationDestination(icon: Icon(Icons.dashboard_outlined), label: 'Dashboard'),
+                const NavigationDestination(icon: Icon(Icons.storefront_outlined), label: 'Businesses'),
+                const NavigationDestination(icon: Icon(Icons.inventory_2_outlined), label: 'Products'),
+                NavigationDestination(
+                    icon: Badge(isLabelVisible: app.newWork > 0, label: Text('${app.newWork}'), child: const Icon(Icons.receipt_long_outlined)),
+                    label: 'Orders'),
+                const NavigationDestination(icon: Icon(Icons.person_outline), label: 'Profile'),
+              ],
+            ),
+          ),
+        );
+      });
+}
+
+void go(AppState app, int tab) {
+  app.tab = tab;
+  app.changed();
+}
+
+Future<void> shareShop(Row b) async {
+  final url = 'https://sortedindia.pages.dev/?business=${b['id']}';
+  final text = '${b['name']} 🛍️\n${b['type'] == 'services' ? 'Book' : 'Order'} online on SORTED:\n$url';
+  // Some apps drop the caption, so the link is also copied ready to paste.
+  Clipboard.setData(ClipboardData(text: url));
+  XFile? cover;
+  try {
+    if ('${b['cover_image']}'.startsWith('http')) {
+      final r = await http.get(Uri.parse('${b['cover_image']}'));
+      if (r.statusCode == 200) cover = XFile.fromData(r.bodyBytes, mimeType: 'image/jpeg');
+    }
+  } catch (_) {}
+  await SharePlus.instance.share(cover == null
+      ? ShareParams(text: text)
+      : ShareParams(text: text, files: [cover], fileNameOverrides: const ['shop.jpg']));
+}
+
+class Stat extends StatelessWidget {
+  const Stat(this.label, this.value, {super.key, this.onTap});
+  final String label, value;
+  final VoidCallback? onTap;
+  @override
+  Widget build(BuildContext context) => Expanded(
+        child: Panel(
+          onTap: onTap,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label, style: TextStyle(color: muted(context), fontSize: 12, fontWeight: FontWeight.w700)),
+            FittedBox(child: Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900))),
+          ]),
+        ),
+      );
+}
+
+class Dashboard extends StatelessWidget {
+  const Dashboard(this.app, {super.key});
+  final AppState app;
+
+  @override
+  Widget build(BuildContext context) {
+    final mine = app.myBiz;
+    if (mine.isEmpty) {
+      return ListView(children: [Empty('No businesses yet.', action: 'Register your first business', onAction: () => go(app, 1))]);
+    }
+    final done = app.shopOrders.where((o) => orderDone.contains(o['status'])).toList();
+    final served = app.shopBookings.where((o) => o['status'] == 'Completed').toList();
+    final today = ymd(DateTime.now());
+
+    // Completed sales for each of the last 7 days, today last.
+    final now = DateTime.now();
+    final days = [for (var i = 6; i >= 0; i--) DateTime(now.year, now.month, now.day - i)];
+    final totals = {for (final d in days) ymd(d): 0.0};
+    void add(String key, double amount) {
+      if (totals.containsKey(key)) totals[key] = totals[key]! + amount;
+    }
+
+    for (final o in done) {
+      add(ymd(created(o)), num0(o['total']));
+    }
+    for (final b in served) {
+      add('${b['date']}', num0(b['price']));
+    }
+    final top = totals.values.fold(1.0, (a, b) => b > a ? b : a);
+    final revenue = done.fold(0.0, (s, o) => s + num0(o['total'])) + served.fold(0.0, (s, o) => s + num0(o['price']));
+
+    final sold = <String, (String, int)>{};
+    void count(String key, String name, int n) => sold[key] = (name, (sold[key]?.$2 ?? 0) + n);
+    for (final o in done) {
+      for (final i in (o['items'] as List? ?? []).cast<Map<dynamic, dynamic>>()) {
+        count('${i['id'] ?? i['name']}', '${i['name']}', num0(i['qty']).toInt());
+      }
+    }
+    for (final b in served) {
+      count('${b['service_id'] ?? b['service_name']}', '${b['service_name']}', 1);
+    }
+    final best = sold.values.toList()..sort((a, b) => b.$2 - a.$2);
+    final low = [
+      for (final b in mine)
+        for (final i in b['items'] as List<Row>)
+          if (b['type'] == 'products' && i['stock'] != null && num0(i['stock']) <= 5) (b, i)
+    ];
+    const week = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+    return RefreshIndicator(
+      onRefresh: app.refresh,
+      child: ListView(padding: const EdgeInsets.all(16), children: [
+        Row(children: [
+          Stat("Today's Sales", money(totals[today])),
+          const SizedBox(width: 12),
+          Stat('New Orders', '${app.newWork}', onTap: () => go(app, 3)),
+        ]),
+        Row(children: [
+          Stat('Total Revenue', money(revenue)),
+          const SizedBox(width: 12),
+          Stat('Total Orders', '${app.shopOrders.length + app.shopBookings.length}'),
+        ]),
+        for (final b in mine)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: OutlinedButton.icon(
+              onPressed: () => shareShop(b),
+              icon: const Icon(Icons.share_outlined, size: 18),
+              label: Text(mine.length > 1 ? 'Share ${b['name']}' : 'Share my shop'),
+            ),
+          ),
+        Panel(
+          child: Column(children: [
+            Line('Sales, last 7 days', money(totals.values.fold(0.0, (a, b) => a + b)), bold: true),
+            const SizedBox(height: 8),
+            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              for (final d in days)
+                Expanded(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    SizedBox(height: 14, child: FittedBox(child: Text(totals[ymd(d)]! > 0 ? money(totals[ymd(d)]) : '', style: TextStyle(color: muted(context))))),
+                    Container(
+                      height: totals[ymd(d)]! > 0 ? (totals[ymd(d)]! / top * 80).clamp(6, 80) : 2,
+                      margin: const EdgeInsets.symmetric(horizontal: 3, vertical: 3),
+                      color: totals[ymd(d)]! > 0 ? green : Theme.of(context).colorScheme.outlineVariant,
+                    ),
+                    Text(week[d.weekday - 1], style: TextStyle(color: muted(context), fontSize: 11)),
+                  ]),
+                ),
+            ]),
+          ]),
+        ),
+        Panel(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Heading('Best Sellers'),
+            if (best.isEmpty) Text('Appears after your first completed sale.', style: TextStyle(color: muted(context))),
+            for (var i = 0; i < best.length && i < 5; i++) Line('${i + 1}.', '${best[i].$1} · ${best[i].$2} sold'),
+          ]),
+        ),
+        Panel(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Heading('Low Stock'),
+            if (low.isEmpty) Text('Everything is well stocked.', style: TextStyle(color: muted(context))),
+            for (final (b, i) in low)
+              InkWell(
+                onTap: () {
+                  app.activeBizId = '${b['id']}';
+                  go(app, 2);
+                },
+                child: Line('${i['name']}', num0(i['stock']) == 0 ? 'Out of stock' : '${i['stock']} left'),
+              ),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+Widget bizPicker(AppState app) => DropdownButtonFormField<String>(
+      key: ValueKey('${app.activeBiz?['id']}-${app.myBiz.length}'),
+      value: '${app.activeBiz!['id']}',
+      isExpanded: true,
+      decoration: const InputDecoration(labelText: 'Managing'),
+      items: [
+        for (final b in app.myBiz) DropdownMenuItem(value: '${b['id']}', child: Text('${b['name']}', overflow: TextOverflow.ellipsis)),
+      ],
+      onChanged: (v) {
+        app.activeBizId = v;
+        app.changed();
+      },
+    );
+
+Future<Uint8List?> pickPhoto() async {
+  final f = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1400, maxHeight: 1400, imageQuality: 82);
+  return f?.readAsBytes();
+}
+
+class BusinessesTab extends StatelessWidget {
+  const BusinessesTab(this.app, {super.key});
+  final AppState app;
+
+  Future<void> changeCover(Row b) async {
+    final bytes = await pickPhoto();
+    if (bytes == null) return;
+    toast('Uploading…');
+    await app.run(() async => app.api.update('businesses', '${b['id']}', {'cover_image': await app.api.upload(bytes)}), 'Cover photo updated');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final b = app.activeBiz;
+    return ListView(padding: const EdgeInsets.all(16), children: [
+      Heading('My Businesses',
+          trailing: TextButton.icon(onPressed: () => push(context, BusinessForm(app)), icon: const Icon(Icons.add), label: const Text('Add'))),
+      if (b == null)
+        Empty('No businesses yet.', action: 'Register your first business', onAction: () => push(context, BusinessForm(app)))
+      else ...[
+        bizPicker(app),
+        const SizedBox(height: 12),
+        Panel(
+          padding: 0,
+          onTap: () => changeCover(b),
+          child: Column(children: [
+            AspectRatio(aspectRatio: 16 / 9, child: Photo(b['cover_image'] as String?, emoji: '${b['cover_emoji'] ?? '🏪'}', radius: 0)),
+            const Padding(padding: EdgeInsets.all(10), child: Text('Tap to change cover photo', textAlign: TextAlign.center)),
+          ]),
+        ),
+        Row(children: [
+          Expanded(child: OutlinedButton.icon(onPressed: () => push(context, BusinessForm(app, edit: b)), icon: const Icon(Icons.edit_outlined), label: const Text('Edit'))),
+          const SizedBox(width: 12),
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: () async {
+                if (!await confirm(context, 'Delete ${b['name']} and its catalog? This cannot be undone.', yes: 'Delete')) return;
+                app.activeBizId = null;
+                await app.run(() async => app.api.delete('businesses', '${b['id']}'), 'Business deleted');
+              },
+              icon: const Icon(Icons.delete_outline, color: Color(0xFFF43F5E)),
+              label: const Text('Delete', style: TextStyle(color: Color(0xFFF43F5E))),
+            ),
+          ),
+        ]),
+        const Heading('Open / Closed'),
+        for (final x in app.myBiz)
+          Panel(
+            padding: 0,
+            child: SwitchListTile(
+              title: Text('${x['name']}', style: const TextStyle(fontWeight: FontWeight.w800)),
+              subtitle: Text('${x['category']} • ${x['status']}'),
+              value: x['status'] == 'Open',
+              onChanged: (open) {
+                final status = open ? 'Open' : 'Closed';
+                app.run(() async => app.api.update('businesses', '${x['id']}', {'status': status}), '${x['name']} is now $status');
+              },
+            ),
+          ),
+      ],
+    ]);
+  }
+}
+
+class BusinessForm extends StatefulWidget {
+  const BusinessForm(this.app, {super.key, this.edit});
+  final AppState app;
+  final Row? edit;
+  @override
+  State<BusinessForm> createState() => _BusinessFormState();
+}
+
+class _BusinessFormState extends State<BusinessForm> {
+  static const addNew = '＋ Add new…';
+  late final Row e = widget.edit ?? {};
+  TextEditingController text(String key, [String fallback = '']) => TextEditingController(text: '${e[key] ?? fallback}');
+  late final name = text('name'),
+      desc = text('description'),
+      address = text('address'),
+      locality = text('locality'),
+      phone = text('contact'),
+      hours = text('hours', '09:00 AM – 09:00 PM'),
+      fee = text('delivery_fee', '40'),
+      newCategory = TextEditingController();
+  late String type = '${e['type'] ?? 'products'}';
+  late String district = districts.contains(e['district']) ? '${e['district']}' : 'Keonjhar';
+  late String? category = e['category'] as String?;
+  late bool delivery = e['delivery_enabled'] == true;
+  Uint8List? cover;
+  bool busy = false;
+
+  List<String> get options {
+    final base = type == 'products'
+        ? ['Grocery', 'Electronics', 'Fashion', 'Pharmacy', 'Books', 'Furniture', 'Hardware', 'Pets']
+        : ['Repairs', 'Beauty', 'Education', 'Home Services', 'Professional Services', 'Automotive'];
+    return <String>{
+      ...base,
+      for (final c in widget.app.categories)
+        if (c['type'] == type) '${c['name']}',
+      if (category != null && category != addNew) category!,
+      addNew,
+    }.toList();
+  }
+
+  Future<void> save() async {
+    final app = widget.app;
+    final cat = category == addNew ? newCategory.text.trim() : (category ?? options.first);
+    if ([name, address, locality, phone].any((c) => c.text.trim().isEmpty) || cat.isEmpty) {
+      return toast('Fill in all the fields marked *', error: true);
+    }
+    setState(() => busy = true);
+    final ok = await app.run(() async {
+      if (category == addNew) {
+        try {
+          await app.api.insert('categories', {'type': type, 'name': cat});
+        } catch (_) {
+          // Already there is fine.
+        }
+      }
+      final row = <String, dynamic>{
+        'name': name.text.trim(),
+        'description': desc.text.trim(),
+        'type': type,
+        'category': cat,
+        'district': district,
+        'locality': locality.text.trim(),
+        'address': address.text.trim(),
+        'contact': phone.text.trim(),
+        'hours': hours.text.trim(),
+        'delivery_enabled': type == 'products' && delivery,
+        'delivery_fee': type == 'products' && delivery ? num0(fee.text) : 0,
+        if (cover != null) 'cover_image': await app.api.upload(cover!),
+      };
+      if (widget.edit != null) {
+        await app.api.update('businesses', '${e['id']}', row);
+      } else {
+        final id = 'bus_${newId()}';
+        await app.api.insert('businesses', {
+          'id': id,
+          'owner_id': app.me!['id'],
+          'distance': '0.1 km',
+          'status': 'Open',
+          'cover_emoji': type == 'products' ? '🛍️' : '🛠️',
+          ...row,
+        });
+        app.activeBizId = id;
+      }
+    }, widget.edit == null ? 'Business registered!' : 'Saved');
+    if (!mounted) return;
+    setState(() => busy = false);
+    if (ok) Navigator.pop(context);
+  }
+
+  Widget field(TextEditingController c, String label, {TextInputType? type}) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: TextField(controller: c, keyboardType: type, decoration: InputDecoration(labelText: label)),
+      );
+
+  Widget pick(String label, String value, List<String> from, void Function(String) set, {Key? key}) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: DropdownButtonFormField<String>(
+          key: key,
+          value: value,
+          isExpanded: true,
+          decoration: InputDecoration(labelText: label),
+          items: [for (final x in from) DropdownMenuItem(value: x, child: Text(x))],
+          onChanged: (v) => setState(() => set(v!)),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: Text(widget.edit == null ? 'Add Business' : 'Edit Business')),
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            OutlinedButton.icon(
+              onPressed: () async {
+                final bytes = await pickPhoto();
+                if (bytes != null && mounted) setState(() => cover = bytes);
+              },
+              icon: const Icon(Icons.photo_outlined),
+              label: Text(cover == null ? 'Cover photo (optional)' : 'Cover photo selected ✓'),
+            ),
+            const SizedBox(height: 12),
+            field(name, 'Business Name *'),
+            field(desc, 'Description'),
+            SegmentedButton<String>(
+              segments: const [ButtonSegment(value: 'products', label: Text('Products')), ButtonSegment(value: 'services', label: Text('Services'))],
+              selected: {type},
+              onSelectionChanged: (s) => setState(() {
+                type = s.first;
+                category = null;
+              }),
+            ),
+            const SizedBox(height: 12),
+            pick('Category', category ?? options.first, options, (v) => category = v, key: ValueKey(type)),
+            if (category == addNew) field(newCategory, 'New category name *'),
+            pick('District *', district, districts, (v) => district = v),
+            field(locality, 'Locality *'),
+            field(address, 'Address *'),
+            field(phone, 'Phone *', type: TextInputType.phone),
+            field(hours, 'Hours'),
+            if (type == 'products') ...[
+              SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Offer delivery'), value: delivery, onChanged: (v) => setState(() => delivery = v)),
+              if (delivery) field(fee, 'Delivery fee (₹)', type: TextInputType.number),
+            ],
+            FilledButton(onPressed: busy ? null : save, child: Text(busy ? 'Saving…' : 'Save')),
+          ]),
+        ),
+      );
+}
+
+class CatalogTab extends StatelessWidget {
+  const CatalogTab(this.app, {super.key});
+  final AppState app;
+
+  @override
+  Widget build(BuildContext context) {
+    final b = app.activeBiz;
+    if (b == null) {
+      return ListView(children: [Empty('Register a business first.', action: 'Go to Businesses', onAction: () => go(app, 1))]);
+    }
+    final items = b['items'] as List<Row>;
+    return ListView(padding: const EdgeInsets.all(16), children: [
+      if (app.myBiz.length > 1) ...[bizPicker(app), const SizedBox(height: 8)],
+      Heading('Catalog — ${b['name']}',
+          trailing: TextButton.icon(onPressed: () => push(context, ItemForm(app, b)), icon: const Icon(Icons.add), label: const Text('Add'))),
+      if (items.isEmpty) const Empty('No items yet. Tap Add.'),
+      for (final i in items)
+        Panel(
+          padding: 10,
+          child: Row(children: [
+            Photo(firstPhoto(i), emoji: itemEmoji(i), width: 52, height: 52, radius: 8),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${i['name']}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                Text('${money(i['price'])} · ${b['type'] == 'products' ? 'Stock: ${i['stock'] ?? 0}' : i['duration'] ?? ''}',
+                    style: TextStyle(color: muted(context), fontSize: 12)),
+              ]),
+            ),
+            IconButton(tooltip: 'Edit', onPressed: () => push(context, ItemForm(app, b, edit: i)), icon: const Icon(Icons.edit_outlined)),
+            IconButton(
+              tooltip: 'Delete',
+              onPressed: () async {
+                if (!await confirm(context, 'Delete ${i['name']}?', yes: 'Delete')) return;
+                await app.run(() async => app.api.delete('items', '${i['id']}'), 'Item deleted');
+              },
+              icon: const Icon(Icons.delete_outline, color: Color(0xFFF43F5E)),
+            ),
+          ]),
+        ),
+    ]);
+  }
+}
+
+class ItemForm extends StatefulWidget {
+  const ItemForm(this.app, this.biz, {super.key, this.edit});
+  final AppState app;
+  final Row biz;
+  final Row? edit;
+  @override
+  State<ItemForm> createState() => _ItemFormState();
+}
+
+class _ItemFormState extends State<ItemForm> {
+  late final Row e = widget.edit ?? {};
+  late final bool products = widget.biz['type'] == 'products';
+  late final name = TextEditingController(text: '${e['name'] ?? ''}'),
+      price = TextEditingController(text: e['price'] == null ? '' : money(e['price']).substring(1)),
+      detail = TextEditingController(text: '${(products ? e['stock'] : e['duration']) ?? (products ? 10 : '30 mins')}'),
+      desc = TextEditingController(text: '${e['description'] ?? ''}');
+  late String emoji = '${e['emoji'] ?? '📦'}';
+  /// Saved photo links and newly picked photo bytes, in order.
+  late final List<Object> photos = [...photosOf(e)];
+  bool busy = false;
+
+  Future<void> save() async {
+    final amount = num0(price.text);
+    if (name.text.trim().isEmpty || amount <= 0) return toast('Name and price required', error: true);
+    final app = widget.app;
+    setState(() => busy = true);
+    final ok = await app.run(() async {
+      final urls = <String>[];
+      for (final p in photos) {
+        urls.add(p is Uint8List ? await app.api.upload(p) : p as String);
+      }
+      final about = desc.text.trim();
+      final row = <String, dynamic>{
+        'name': name.text.trim(),
+        'price': amount,
+        'stock': products ? (int.tryParse(detail.text.trim()) ?? 10) : null,
+        'duration': products ? null : (detail.text.trim().isEmpty ? '30 mins' : detail.text.trim()),
+        'description': about.isEmpty && !products ? '${name.text.trim()} service' : about,
+        'emoji': emoji,
+        'photos': urls,
+      };
+      if (widget.edit == null) {
+        await app.api.insert('items', {'id': 'item_${newId()}', 'business_id': widget.biz['id'], ...row});
+      } else {
+        await app.api.update('items', '${e['id']}', row);
+      }
+    }, 'Saved');
+    if (!mounted) return;
+    setState(() => busy = false);
+    if (ok) Navigator.pop(context);
+  }
+
+  Widget field(TextEditingController c, String label, {TextInputType? type, int lines = 1}) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: TextField(controller: c, keyboardType: type, maxLines: lines, decoration: InputDecoration(labelText: label)),
+      );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: Text(widget.edit == null ? (products ? 'Add Product' : 'Add Service') : 'Edit')),
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('Photos (up to 5)', style: TextStyle(color: muted(context))),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (var i = 0; i < photos.length; i++)
+                Stack(children: [
+                  photos[i] is Uint8List
+                      ? Image.memory(photos[i] as Uint8List, width: 84, height: 84, fit: BoxFit.cover)
+                      : Photo(photos[i] as String, width: 84, height: 84),
+                  Positioned(
+                    right: 0,
+                    top: 0,
+                    child: GestureDetector(
+                      onTap: () => setState(() => photos.removeAt(i)),
+                      child: const CircleAvatar(radius: 12, backgroundColor: Colors.black87, child: Icon(Icons.close, size: 14, color: Colors.white)),
+                    ),
+                  ),
+                ]),
+              if (photos.length < 5)
+                OutlinedButton(
+                  onPressed: () async {
+                    final bytes = await pickPhoto();
+                    if (bytes != null && mounted) setState(() => photos.add(bytes));
+                  },
+                  child: const Icon(Icons.add_a_photo_outlined),
+                ),
+            ]),
+            const SizedBox(height: 8),
+            Wrap(spacing: 4, children: [
+              for (final x in const ['📦', '🍎', '🥛', '🎧', '🔌', '💊', '✂️', '💆', '⚡', '🛋️', '👕', '🔧'])
+                ChoiceChip(label: Text(x), selected: x == emoji, showCheckmark: false, onSelected: (_) => setState(() => emoji = x)),
+            ]),
+            const SizedBox(height: 12),
+            field(name, 'Name *'),
+            field(price, 'Price (₹) *', type: const TextInputType.numberWithOptions(decimal: true)),
+            field(detail, products ? 'Stock' : 'Duration', type: products ? TextInputType.number : null),
+            field(desc, 'Description', lines: 3),
+            FilledButton(onPressed: busy ? null : save, child: Text(busy ? 'Saving…' : 'Save')),
+          ]),
+        ),
+      );
+}
+
+/// Accept, decline and progress an order or booking. The database checks codes.
+Future<void> setStatus(AppState app, String id, String status, {required bool booking, String? code}) async {
+  String? result;
+  final ok = await app.run(() async {
+    result = '${await app.api.rpc(booking ? 'set_booking_status' : 'set_order_status', {'p_id': id, 'p_status': status, 'p_code': code})}';
+  });
+  if (!ok) return;
+  if (result == 'BAD_CODE') return toast('Incorrect code. Ask the customer.', error: true);
+  if (result == 'TOO_MANY') return toast('Too many wrong codes. Try again in an hour.', error: true);
+  toast('Marked $status');
+}
+
+Future<String?> askCode(BuildContext context, String title) {
+  final c = TextEditingController();
+  return showDialog<String>(
+    context: context,
+    builder: (d) => AlertDialog(
+      title: Text(title),
+      content: TextField(
+        controller: c,
+        autofocus: true,
+        maxLength: 4,
+        keyboardType: TextInputType.number,
+        decoration: const InputDecoration(labelText: '4-digit code'),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(d, c.text.trim()), child: const Text('Confirm')),
+      ],
+    ),
+  );
+}
+
+class SellerOrders extends StatelessWidget {
+  const SellerOrders(this.app, {super.key});
+  final AppState app;
+
+  Future<void> verify(BuildContext context) async {
+    final code = await askCode(context, 'Verify customer code');
+    if (code == null || code.isEmpty) return;
+    dynamic hit;
+    try {
+      hit = await app.api.rpc('find_by_code', {'p_code': code});
+    } catch (e) {
+      return toast(friendlyError(e), error: true);
+    }
+    if (hit is! Map) return toast('No matching code found.', error: true);
+    if (hit['error'] != null) return toast('Too many wrong codes. Try again in an hour.', error: true);
+    await app.refresh();
+    app.highlight = '${hit['id']}';
+    app.showServices = hit['type'] == 'booking';
+    app.changed();
+    toast('Code matched. The order is at the top.');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final orders = app.shopOrders, bookings = app.shopBookings;
+    // A seller with only one kind of business sees just that list, without the switch.
+    final sells = orders.isNotEmpty || app.myBiz.any((b) => b['type'] == 'products');
+    final serves = bookings.isNotEmpty || app.myBiz.any((b) => b['type'] == 'services');
+    final services = sells && serves ? app.showServices : serves;
+    final list = services ? bookings : orders;
+    final sorted = [...list.where((r) => r['id'] == app.highlight), ...list.where((r) => r['id'] != app.highlight)];
+    return RefreshIndicator(
+      onRefresh: app.refresh,
+      child: ListView(padding: const EdgeInsets.all(16), children: [
+        const Heading('Orders'),
+        FilledButton.icon(onPressed: () => verify(context), icon: const Icon(Icons.verified_outlined), label: const Text('Verify Code')),
+        const SizedBox(height: 12),
+        if (sells && serves)
+          OrderSwitch(
+            app,
+            newProducts: orders.where((o) => o['status'] == 'Pending').length,
+            newServices: bookings.where((o) => o['status'] == 'Requested').length,
+          ),
+        if (sorted.isEmpty) Empty(services ? 'No bookings yet.' : 'No orders yet.'),
+        for (final r in sorted) SellerCard(app, r, services, key: ValueKey('${r['id']}-${r['id'] == app.highlight}')),
+      ]),
+    );
+  }
+}
+
+class SellerCard extends StatefulWidget {
+  const SellerCard(this.app, this.r, this.booking, {super.key});
+  final AppState app;
+  final Row r;
+  final bool booking;
+  @override
+  State<SellerCard> createState() => _SellerCardState();
+}
+
+class _SellerCardState extends State<SellerCard> {
+  late bool open = widget.r['id'] == widget.app.highlight;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = widget.app, r = widget.r, booking = widget.booking;
+    final id = '${r['id']}';
+    final status = '${r['status']}';
+    final delivery = r['fulfillment'] == 'delivery';
+    final address = r['delivery_address'] is Map ? r['delivery_address'] as Map : null;
+
+    Widget gate(String label, String to) => FilledButton.icon(
+          icon: const Icon(Icons.lock_outline, size: 18),
+          label: Text(label),
+          onPressed: () async {
+            final code = await askCode(context, 'Ask the customer for their code');
+            if (code != null && code.isNotEmpty) await setStatus(app, id, to, booking: booking, code: code);
+          },
+        );
+
+    Widget? action;
+    if (status == (booking ? 'Requested' : 'Pending')) {
+      action = Row(children: [
+        Expanded(child: FilledButton(onPressed: () => setStatus(app, id, booking ? 'Scheduled' : 'Preparing', booking: booking), child: const Text('Accept'))),
+        const SizedBox(width: 10),
+        OutlinedButton(
+          onPressed: () async {
+            if (await confirm(context, 'Decline this ${booking ? 'booking' : 'order'}?', yes: 'Decline')) {
+              await setStatus(app, id, 'Cancelled', booking: booking);
+            }
+          },
+          child: const Text('Decline', style: TextStyle(color: Color(0xFFF43F5E))),
+        ),
+      ]);
+    } else if (!open) {
+      action = null;
+    } else if (booking && status == 'Scheduled') {
+      action = gate('Mark Completed', 'Completed');
+    } else if (!booking && status == 'Preparing') {
+      final to = delivery ? 'Out for Delivery' : 'Ready for Pickup';
+      action = FilledButton(onPressed: () => setStatus(app, id, to, booking: false), child: Text(delivery ? to : 'Mark $to'));
+    } else if (!booking && status == 'Ready for Pickup') {
+      action = gate('Confirm Picked Up', 'Picked Up');
+    } else if (!booking && status == 'Out for Delivery') {
+      action = gate('Confirm Delivered', 'Delivered');
+    }
+
+    return Panel(
+      highlighted: id == app.highlight,
+      onTap: () => setState(() => open = !open),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(child: Text(booking ? '${r['service_name']}' : '${r['business_name']}', style: const TextStyle(fontWeight: FontWeight.w900))),
+          Pill(status),
+          Icon(open ? Icons.expand_less : Icons.expand_more),
+        ]),
+        Line('${r['customer_name']}', money(booking ? r['price'] : r['total']), bold: true),
+        Text(
+          booking ? '${r['date']} ${r['time']}' : '${delivery ? 'Delivery' : 'Pickup'} · ${ymd(created(r))} ${clock(created(r))}',
+          style: TextStyle(color: muted(context), fontSize: 12),
+        ),
+        if (open) ...[
+          const Divider(),
+          Line('Phone', '${r['customer_phone'] ?? '—'}'),
+          Line('Email', '${r['customer_email'] ?? '—'}'),
+          if (!booking) ...[
+            const SizedBox(height: 8),
+            OrderItems(r['items'] as List? ?? const []),
+            if (num0(r['delivery_fee']) > 0) Line('Delivery fee', money(r['delivery_fee'])),
+            Line('Total', money(r['total']), bold: true),
+            if (delivery && address != null) ...[
+              Line('Deliver to', '${address['address']}'),
+              Line('Delivery phone', '${address['phone']}'),
+              if ('${address['notes'] ?? ''}'.isNotEmpty) Line('Note', '${address['notes']}'),
+            ] else if (!delivery)
+              const Text('Self pickup: ask for the 4-digit code at the counter.'),
+          ],
+          TextButton.icon(onPressed: () => shareInvoice(app, r, booking), icon: const Icon(Icons.receipt_outlined, size: 18), label: const Text('Share invoice')),
+        ],
+        if (action != null) Padding(padding: const EdgeInsets.only(top: 10), child: action),
+      ]),
+    );
+  }
+}
