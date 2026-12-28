@@ -34,6 +34,10 @@ jobs:
             echo "name=SORTED-test-unsigned" >> "$GITHUB_OUTPUT"
           fi
       - run: gradle --no-daemon :app:assembleRelease :app:bundleRelease
+      - name: Check the website link file
+        run: |
+          echo "::notice title=links::$(curl -s -w ' HTTP %{http_code} %{content_type}' https://sortedindia.pages.dev/.well-known/assetlinks.json | tr '\n' ' ')"
+          echo "::notice title=apk::$($ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | tail -1)/apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk | grep -i 'SHA-256' | tr '\n' ' ')"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.key.outputs.name }}
