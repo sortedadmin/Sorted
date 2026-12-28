@@ -103,7 +103,7 @@ void main() {
     addTearDown(t.view.reset);
     // The test font is far wider than a phone's, so only report overflows.
     final report = FlutterError.onError!;
-    FlutterError.onError = (d) => '${d.exception}'.contains('overflowed') ? debugPrint('OVERFLOW ${d.exception}') : report(d);
+    FlutterError.onError = (d) => '${d.exception}'.contains('overflowed') ? debugPrint('OVERFLOW ${d.exception} ${d.context} ${d.informationCollector?.call().join(" ")}') : report(d);
     addTearDown(() => FlutterError.onError = report);
     SharedPreferences.setMockInitialValues({'locality': ''});
     api = FakeApi();
@@ -115,6 +115,7 @@ void main() {
 
   Future<void> tap(WidgetTester t, Finder f) async {
     messenger.currentState?.removeCurrentSnackBar(); // so a message never covers the target
+    debugPrint('STEP $f');
     await t.pumpAndSettle();
     if (f.evaluate().isEmpty && find.byType(Scrollable).evaluate().isNotEmpty) {
       await t.scrollUntilVisible(f, 200, scrollable: find.byType(Scrollable).first);
