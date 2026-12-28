@@ -1,0 +1,30 @@
+plugins { id 'com.android.application' }
+
+def keyFile = System.getenv('KEYSTORE_FILE')
+
+android {
+    namespace 'com.sortedindia.app'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'com.sortedindia.app'
+        minSdk 24
+        targetSdk 36
+        versionCode 1
+        versionName '1.0'
+    }
+    signingConfigs {
+        release {
+            if (keyFile) {
+                storeFile file(keyFile)
+                storePassword System.getenv('SIGNING_PASSWORD')
+                keyAlias 'sorted'
+                keyPassword System.getenv('SIGNING_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release { signingConfig keyFile ? signingConfigs.release : signingConfigs.debug }
+    }
+}
+
+dependencies { implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.7.4' }
