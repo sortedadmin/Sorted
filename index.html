@@ -252,9 +252,15 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 // Never put the service_role / secret key in this file.
 const sb = createClient('https://wmadmpxvvbjzesroviyp.supabase.co','sb_publishable_afwF3oVbUVKmqT95ahqnrg_WJxZgErU');
 
-let authCb=null, recovery=false;
+// A reset link must end on the "new password" screen, not inside the account. Read the
+// link before Supabase clears it, and remember it until the password is actually changed.
+const linkParams=new URLSearchParams(location.hash.slice(1));
+const setRecovery=on=>{ try{ on?localStorage.setItem('sorted.recovery','1'):localStorage.removeItem('sorted.recovery'); }catch(e){} };
+const hasRecovery=()=>{ try{ return localStorage.getItem('sorted.recovery')==='1'; }catch(e){ return false; } };
+if(linkParams.get('type')==='recovery')setRecovery(true);
+let authCb=null;
 sb.auth.onAuthStateChange((event,session)=>{
-  if(event==='PASSWORD_RECOVERY')recovery=true;
+  if(event==='PASSWORD_RECOVERY')setRecovery(true);
   // Deferred: calling Supabase directly inside this callback can deadlock.
   setTimeout(()=>authCb&&authCb(event,session),0);
 });
@@ -331,7 +337,11 @@ window.api={
   sendPasswordReset:async(email)=>ok(await sb.auth.resetPasswordForEmail(email,{redirectTo:redirect()})),
   updatePassword:async(password)=>ok(await sb.auth.updateUser({password})),
   signOut:async()=>ok(await sb.auth.signOut()),
-  onAuth:cb=>{ authCb=cb; currentUser().then(u=>cb(recovery?'PASSWORD_RECOVERY':'INITIAL_SESSION',u?{user:u}:null)); },
+  onAuth:cb=>{ authCb=cb; currentUser().then(u=>cb('INITIAL_SESSION',u?{user:u}:null)); },
+  linkError:()=>linkParams.get('error_code'),
+  inRecovery:hasRecovery,
+  recoveryReady:async()=>{ const on=hasRecovery()&&!!(await currentUser()); if(!on)setRecovery(false); return on; },
+  endRecovery:async()=>{ setRecovery(false); await sb.auth.signOut(); },
   getProfile:async(id)=>ok(await sb.from('profiles').select('*').eq('id',id).maybeSingle()),
   deleteBiz:async(id)=>changed(await sb.from('businesses').delete().eq('id',id).select('id')),
   deleteItem:async(id)=>changed(await sb.from('items').delete().eq('id',id).select('id')),
@@ -404,6 +414,7 @@ const st={
   view:'auth',authScreen:'login',authRole:'customer',
   authForm:{name:'',email:'',password:'',mobile:''},authBusy:false,
   loginForm:{email:'',password:''},authError:'',
+  recovering:false,newPass:{a:'',b:''},
   location:'Keonjhar, Odisha',
   locationDistrict:store('sorted.district')||'Keonjhar',locationLocality:store('sorted.locality')||'',
   locDraft:null,
@@ -928,6 +939,44 @@ async function handleForgotPassword(){
     const c=err&&err.code||'';
     st.authError=c.includes('email_address_invalid')||c.includes('validation_failed')?'Please enter a valid email address.':c.includes('rate_limit')?'Too many emails sent. Please try again later.':'Could not send reset email. Please try again.';
     render();
+  }
+}
+/* ── NEW PASSWORD (from the reset email) ── */
+function renderNewPassword(){
+  const f=st.newPass;
+  const field=(key,label,hint)=>`<div class="field"><label class="flbl">${label}</label><input type="password" autocomplete="new-password" class="form-input" data-f="new-${key}" placeholder="${hint}" value="${esc(f[key])}" oninput="st.newPass.${key}=this.value"></div>`;
+  return`<div style="min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding:28px 22px;">
+    <div style="text-align:center;margin-bottom:28px;">
+      <div class="logo" style="justify-content:center;font-size:26px;"><span class="g">SOR</span><span>TED</span></div>
+      <p class="small-muted" style="margin-top:6px;font-weight:600;">Set a new password</p>
+    </div>
+    <div class="panel">${field('a','New Password','At least 6 characters')}${field('b','Confirm New Password','Type it again')}</div>
+    ${st.authError?`<div style="color:var(--rose);font-size:11px;font-weight:700;text-align:center;margin:10px 0;">${esc(st.authError)}</div>`:''}
+    <button class="btn-green" style="width:100%;margin-top:12px;padding:13px;${st.authBusy?'opacity:.6;pointer-events:none;':''}" onclick="handleNewPassword()">${st.authBusy?'Please wait…':'Save New Password'}</button>
+    <button onclick="cancelNewPassword()" style="background:none;border:0;color:var(--muted);font-size:11px;font-weight:800;padding:14px 0 0;">Cancel</button>
+  </div>`;
+}
+function leaveNewPassword(message){
+  st.recovering=false;st.authBusy=false;st.newPass={a:'',b:''};
+  st.view='auth';st.authScreen='login';st.authError=message;
+  window.api.endRecovery().catch(()=>{});
+  render();
+}
+function cancelNewPassword(){leaveNewPassword('');}
+async function handleNewPassword(){
+  const {a,b}=st.newPass;
+  const fail=m=>{st.authBusy=false;st.authError=m;render();};
+  if(a.length<6)return fail('Password must be at least 6 characters.');
+  if(a!==b)return fail('The two passwords do not match.');
+  st.authBusy=true;st.authError='';render();
+  try{
+    await window.api.updatePassword(a);
+    leaveNewPassword('Password changed. Log in with your new password.');
+  }catch(e){
+    const c=(e&&(e.code||e.name))||'';
+    if(c==='same_password')return fail('This is your current password. Please enter a new one.');
+    if(/session/i.test(c))return leaveNewPassword('That reset link has expired. Tap "Forgot password?" again.');
+    fail(friendlyAuthError(e));
   }
 }
 function requireCustomerLogin(){
@@ -1461,6 +1510,7 @@ function renderCore(){
   if(active&&(active.tagName==='INPUT'||active.tagName==='TEXTAREA')&&active.dataset.f){
     ff=active.dataset.f;ss=active.selectionStart;se=active.selectionEnd;
   }
+  if(st.recovering){a.innerHTML=renderNewPassword()+renderToast();return;}
   if(st.view==='auth'){a.innerHTML=renderAuth()+renderToast();return;}
   const oldBox=a.querySelector('.modal-box,.drawer-box'),scroll=oldBox?oldBox.scrollTop:0;
   a.innerHTML=renderTopbar()+renderToast()+renderPageBody()+renderBottomNav()+renderModals()+renderLightbox();
@@ -1598,7 +1648,7 @@ function renderAuth(){
       <div class="field" style="margin-bottom:0;"><label class="flbl">Password</label><input type="password" class="form-input" data-f="login-pass" placeholder="Your password" value="${esc(st.loginForm.password)}" oninput="st.loginForm.password=this.value"></div>
       <div style="display:flex;justify-content:flex-end;margin-top:9px;"><button type="button" onclick="handleForgotPassword()" style="background:none;border:0;color:var(--accent);font-size:11px;font-weight:800;padding:4px 0;${st.authBusy?'opacity:.5;pointer-events:none;':''}">Forgot password?</button></div>`}
     </div>
-    ${st.authError?`<div style="color:${st.authError.startsWith('Password reset email sent')?'#86efac':'var(--rose)'};font-size:11px;font-weight:700;text-align:center;margin:10px 0;">${esc(st.authError)}</div>`:''}
+    ${st.authError?`<div style="color:${/^Password (reset email sent|changed)/.test(st.authError)?'#86efac':'var(--rose)'};font-size:11px;font-weight:700;text-align:center;margin:10px 0;">${esc(st.authError)}</div>`:''}
     <button class="btn-green" style="width:100%;margin-top:12px;padding:13px;${st.authBusy?'opacity:.6;pointer-events:none;':''}" onclick="${isUp?'handleSignup()':'handleLogin()'}">${st.authBusy?'Please wait…':(isUp?'Create Account':'Log In')}</button>
     ${!isUp?`<div style="display:flex;align-items:center;gap:10px;margin:18px 0;color:var(--muted2);font-size:10px;font-weight:700;"><span style="height:1px;background:var(--border);flex:1;"></span>OR<span style="height:1px;background:var(--border);flex:1;"></span></div>
       <button onclick="browseAsGuest()" style="width:100%;padding:13px;border-radius:12px;border:1px solid ${HULU};background:transparent;color:var(--accent);font-size:12px;font-weight:800;">Continue as Guest · Browse Businesses & Products</button>`:''}
@@ -2796,6 +2846,8 @@ async function restoreSession(authUser){
 }
 
 async function handleAuthEvent(event,session){
+  if(event==='PASSWORD_RECOVERY'){st.recovering=true;render();return;}
+  if(st.recovering||window.api.inRecovery())return;
   const loggedIn=sessions.customer||sessions.owner;
   if(session&&!loggedIn&&!st.authBusy){
     await restoreSession(session.user);
@@ -2804,16 +2856,12 @@ async function handleAuthEvent(event,session){
     sessions.customer=sessions.owner=null;
     st.view='auth';st.authScreen='login';render();
   }
-  if(event==='PASSWORD_RECOVERY'){
-    const p=window.prompt('Enter a new password (at least 6 characters)');
-    if(p){
-      try{await window.api.updatePassword(p);toast('Password updated');}
-      catch(e){toast(friendlyAuthError(e),'error');}
-    }
-  }
 }
 
 async function boot(){
+  st.recovering=await window.api.recoveryReady();
+  if(window.api.linkError()){st.view='auth';st.authScreen='login';st.authError='That email link has expired or was already used. Please request a new one.';}
+  render();
   await loadCloudData();
   openSharedBusinessFromUrl();
   render();
