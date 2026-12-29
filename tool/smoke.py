@@ -39,6 +39,12 @@ shot('1-login')
 if tap('Continue as Guest'):
     time.sleep(8)
     shot('2-home')
+    if tap('Nana Biriyani'):
+        if tap('"Share"'):
+            time.sleep(8)
+            shot('5-share')
+            adb('shell', 'input', 'keyevent', 'BACK'); time.sleep(3)
+        adb('shell', 'input', 'keyevent', 'BACK'); time.sleep(3)
     if tap('PRODUCTS'):
         shot('3-categories')
         if tap('Grocery'):

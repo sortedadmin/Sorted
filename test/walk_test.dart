@@ -176,6 +176,20 @@ void main() {
     await finish(t);
   });
 
+  testWidgets('location covers every state', (t) async {
+    await boot(t);
+    await tap(t, find.text('Continue as Guest'));
+    await tap(t, find.byIcon(Icons.location_on_outlined));
+    await tap(t, find.text('Odisha'));
+    await t.enterText(find.widgetWithText(TextField, 'Search State'), 'kerala');
+    await t.pumpAndSettle();
+    await tap(t, find.text('Kerala'));
+    await tap(t, find.text('Apply'));
+    expect(app.region, 'Kerala');
+    expect(app.nearby, isEmpty);
+    await finish(t);
+  });
+
   testWidgets('guest can browse', (t) async {
     await boot(t);
     await tap(t, find.text('Continue as Guest'));

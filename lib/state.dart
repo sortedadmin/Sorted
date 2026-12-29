@@ -67,6 +67,7 @@ String friendlyError(Object e) {
 
 class AppState extends ChangeNotifier {
   AppState(this.api, this.prefs) {
+    region = prefs.getString('state') ?? 'Odisha';
     district = prefs.getString('district') ?? 'Keonjhar';
     locality = prefs.getString('locality') ?? '';
     themeMode = prefs.getString('theme') == 'light' ? ThemeMode.light : ThemeMode.dark;
@@ -81,7 +82,7 @@ class AppState extends ChangeNotifier {
   List<Rec> businesses = [], orders = [], bookings = [], notifications = [], reviews = [], categories = [];
   Map<String, String> codes = {};
 
-  late String district, locality;
+  late String region, district, locality; // region is the Indian state
   late ThemeMode themeMode;
 
   // Buyer data kept on this phone.
@@ -298,9 +299,11 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setLocation(String d, String l) {
+  void setLocation(String s, String d, String l) {
+    region = s;
     district = d;
     locality = l.trim();
+    prefs.setString('state', region);
     prefs.setString('district', district);
     prefs.setString('locality', locality);
     notifyListeners();
@@ -317,6 +320,7 @@ class AppState extends ChangeNotifier {
   List<Rec> get nearby {
     final d = district.toLowerCase(), l = locality.toLowerCase();
     return businesses.where((b) {
+      if ('${b['state'] ?? 'Odisha'}' != region) return false;
       if ('${b['district'] ?? ''}'.trim().toLowerCase() != d) return false;
       return l.isEmpty || '${b['locality'] ?? ''}'.toLowerCase().contains(l);
     }).toList();

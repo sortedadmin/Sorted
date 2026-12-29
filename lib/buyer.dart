@@ -300,7 +300,7 @@ class ShopPage extends StatelessWidget {
             IconButton(
               tooltip: 'Share',
               icon: const Icon(Icons.share_outlined),
-              onPressed: () => SharePlus.instance.share(ShareParams(text: '${b['name']}\nhttps://sortedindia.pages.dev/?business=$bizId')),
+              onPressed: () => shareShop(b),
             ),
             if (app.me != null)
               IconButton(

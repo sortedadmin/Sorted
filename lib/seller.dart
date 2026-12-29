@@ -1,10 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
-import 'package:share_plus/share_plus.dart';
 
 import 'api.dart';
 import 'buyer.dart';
@@ -64,23 +61,6 @@ class SellerShell extends StatelessWidget {
 void go(AppState app, int tab) {
   app.tab = tab;
   app.changed();
-}
-
-Future<void> shareShop(Rec b) async {
-  final url = 'https://sortedindia.pages.dev/?business=${b['id']}';
-  final text = '${b['name']} 🛍️\n${b['type'] == 'services' ? 'Book' : 'Order'} online on SORTED:\n$url';
-  // Some apps drop the caption, so the link is also copied ready to paste.
-  Clipboard.setData(ClipboardData(text: url));
-  XFile? cover;
-  try {
-    if ('${b['cover_image']}'.startsWith('http')) {
-      final r = await http.get(Uri.parse('${b['cover_image']}'));
-      if (r.statusCode == 200) cover = XFile.fromData(r.bodyBytes, mimeType: 'image/jpeg');
-    }
-  } catch (_) {}
-  await SharePlus.instance.share(cover == null
-      ? ShareParams(text: text)
-      : ShareParams(text: text, files: [cover], fileNameOverrides: const ['shop.jpg']));
 }
 
 class Stat extends StatelessWidget {
@@ -320,7 +300,8 @@ class _BusinessFormState extends State<BusinessForm> {
       fee = text('delivery_fee', '40'),
       newCategory = TextEditingController();
   late String type = '${e['type'] ?? 'products'}';
-  late String district = districts.contains(e['district']) ? '${e['district']}' : 'Keonjhar';
+  late String region = india.containsKey(e['state']) ? '${e['state']}' : widget.app.region;
+  late String district = (india[region] ?? const []).contains(e['district']) ? '${e['district']}' : (e['district'] == null && widget.app.region == region ? widget.app.district : '');
   late String? category = e['category'] as String?;
   late bool delivery = e['delivery_enabled'] == true;
   Uint8List? cover;
@@ -342,7 +323,7 @@ class _BusinessFormState extends State<BusinessForm> {
   Future<void> save() async {
     final app = widget.app;
     final cat = category == addNew ? newCategory.text.trim() : (category ?? options.first);
-    if ([name, address, locality, phone].any((c) => c.text.trim().isEmpty) || cat.isEmpty) {
+    if ([name, address, locality, phone].any((c) => c.text.trim().isEmpty) || cat.isEmpty || district.isEmpty) {
       return toast('Fill in all the fields marked *', error: true);
     }
     setState(() => busy = true);
@@ -359,6 +340,7 @@ class _BusinessFormState extends State<BusinessForm> {
         'description': desc.text.trim(),
         'type': type,
         'category': cat,
+        'state': region,
         'district': district,
         'locality': locality.text.trim(),
         'address': address.text.trim(),
@@ -433,7 +415,13 @@ class _BusinessFormState extends State<BusinessForm> {
             const SizedBox(height: 12),
             pick('Category', category ?? options.first, options, (v) => category = v, key: ValueKey(type)),
             if (category == addNew) field(newCategory, 'New category name *'),
-            pick('District *', district, districts, (v) => district = v),
+            PlaceField('State *', region, india.keys.toList(), (v) => setState(() {
+                  region = v;
+                  district = '';
+                })),
+            const SizedBox(height: 12),
+            PlaceField('District *', district, india[region] ?? const [], (v) => setState(() => district = v)),
+            const SizedBox(height: 12),
             field(locality, 'Locality *'),
             field(address, 'Address *'),
             field(phone, 'Phone *', type: TextInputType.phone),

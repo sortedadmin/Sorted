@@ -1,4 +1,9 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
+import 'package:share_plus/share_plus.dart';
 
 import 'api.dart';
 import 'locations.dart';
@@ -220,8 +225,51 @@ Future<bool> confirm(BuildContext context, String text, {String yes = 'Yes'}) as
     ) ??
     false;
 
+/// A long list with a search box, used for states and districts.
+class PlaceField extends StatelessWidget {
+  const PlaceField(this.label, this.value, this.options, this.onPick, {super.key});
+  final String label, value;
+  final List<String> options;
+  final void Function(String) onPick;
+
+  Future<void> open(BuildContext context) async {
+    var q = '';
+    final picked = await showDialog<String>(
+      context: context,
+      builder: (c) => StatefulBuilder(builder: (c, set) {
+        final list = options.where((x) => x.toLowerCase().contains(q)).toList();
+        return Dialog(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(children: [
+              TextField(decoration: InputDecoration(hintText: 'Search $label', prefixIcon: const Icon(Icons.search)), onChanged: (v) => set(() => q = v.trim().toLowerCase())),
+              Expanded(
+                child: ListView.builder(
+                  itemCount: list.length,
+                  itemBuilder: (_, i) => ListTile(title: Text(list[i]), selected: list[i] == value, onTap: () => Navigator.pop(c, list[i])),
+                ),
+              ),
+            ]),
+          ),
+        );
+      }),
+    );
+    if (picked != null) onPick(picked);
+  }
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+        onTap: () => open(context),
+        child: InputDecorator(
+          decoration: InputDecoration(labelText: label, suffixIcon: const Icon(Icons.arrow_drop_down)),
+          child: Text(value.isEmpty ? 'Select' : value, overflow: TextOverflow.ellipsis),
+        ),
+      );
+}
+
 Future<void> pickLocation(BuildContext context, AppState app) async {
-  var d = districts.contains(app.district) ? app.district : 'Keonjhar';
+  var s = india.containsKey(app.region) ? app.region : 'Odisha';
+  var d = india[s]!.contains(app.district) ? app.district : india[s]!.first;
   final l = TextEditingController(text: app.locality);
   await showModalBottomSheet<void>(
     context: context,
@@ -232,25 +280,27 @@ Future<void> pickLocation(BuildContext context, AppState app) async {
         child: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const Heading('Choose your location'),
-            DropdownButtonFormField<String>(
-              value: d,
-              decoration: const InputDecoration(labelText: 'District'),
-              items: [for (final x in districts) DropdownMenuItem(value: x, child: Text(x))],
-              onChanged: (v) => set(() {
-                d = v!;
-                l.clear();
-              }),
-            ),
+            PlaceField('State', s, india.keys.toList(), (v) => set(() {
+                  s = v;
+                  d = india[v]!.first;
+                  l.clear();
+                })),
             const SizedBox(height: 12),
-            TextField(controller: l, decoration: const InputDecoration(labelText: 'Locality (optional)')),
+            PlaceField('District', d, india[s]!, (v) => set(() {
+                  d = v;
+                  l.clear();
+                })),
+            const SizedBox(height: 12),
+            TextField(controller: l, decoration: const InputDecoration(labelText: 'Town or locality (optional)')),
             const SizedBox(height: 8),
             Wrap(spacing: 6, children: [
-              for (final x in localities[d] ?? const <String>[]) ActionChip(label: Text(x), onPressed: () => set(() => l.text = x)),
+              if (s == 'Odisha')
+                for (final x in localities[d] ?? const <String>[]) ActionChip(label: Text(x), onPressed: () => set(() => l.text = x)),
             ]),
             const SizedBox(height: 12),
             FilledButton(
               onPressed: () {
-                app.setLocation(d, l.text);
+                app.setLocation(s, d, l.text);
                 Navigator.pop(c);
               },
               child: const Text('Apply'),
@@ -260,6 +310,29 @@ Future<void> pickLocation(BuildContext context, AppState app) async {
       ),
     ),
   );
+}
+
+Future<void> shareShop(Rec b) async {
+  final url = 'https://sortedindia.pages.dev/?business=${b['id']}';
+  final text = '${b['name']} 🛍️\n${b['type'] == 'services' ? 'Book' : 'Order'} online on SORTED:\n$url';
+  // Some apps drop the caption, so the link is also copied ready to paste.
+  Clipboard.setData(ClipboardData(text: url));
+  XFile? cover;
+  if ('${b['cover_image']}'.startsWith('http')) {
+    try {
+      final r = await http.get(Uri.parse('${b['cover_image']}')).timeout(const Duration(seconds: 15));
+      if (r.statusCode != 200) throw Exception('cover ${r.statusCode}');
+      final type = r.headers['content-type'] ?? 'image/jpeg';
+      final ext = type.contains('png') ? 'png' : (type.contains('webp') ? 'webp' : 'jpg');
+      final file = File('${Directory.systemTemp.path}/shop-cover.$ext');
+      await file.writeAsBytes(r.bodyBytes, flush: true);
+      cover = XFile(file.path, mimeType: type);
+    } catch (e) {
+      debugPrint('share: $e');
+      toast('Could not load the cover photo, sharing the link only', error: true);
+    }
+  }
+  await SharePlus.instance.share(cover == null ? ShareParams(text: text) : ShareParams(text: text, files: [cover]));
 }
 
 void showNotifications(BuildContext context, AppState app) => push(context, NotificationsPage(app));
