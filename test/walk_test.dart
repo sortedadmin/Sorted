@@ -165,6 +165,8 @@ void main() {
     expect(find.text('Thank you! Visit again'), findsOneWidget);
     await tap(t, find.text('58 mm paper'));
     await back(t);
+    await t.drag(find.byType(Scrollable).first, const Offset(0, 4000)); // back to the top
+    await t.pumpAndSettle();
     await tap(t, find.text('Services'));
     await tap(t, tab('Search'));
     await t.enterText(find.byType(TextField), 'fan');

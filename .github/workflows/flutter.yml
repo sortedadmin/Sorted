@@ -38,7 +38,7 @@ jobs:
           cat test.txt
           echo "::notice title=overflows::$(grep -c '^OVERFLOW' test.txt)"
           if [ $code -ne 0 ]; then echo "::error title=test::$(grep -vE '^#[0-9]+ ' test.txt | grep -iE -A6 'exception|\[E\]|expected|actual|which:|error' | head -80 | sed 's/%/%25/g' | awk '{printf "%s%%0A",$0}')"; fi
-          echo "::notice title=steps::$(grep -E '^STEP|^✅|seller walks' test.txt | tail -12 | cut -c 1-200 | awk '{printf "%s%%0A",$0}')"
+          echo "::notice title=steps::$(grep -B14 -m1 'EXCEPTION CAUGHT' test.txt | grep '^STEP' | tail -8 | cut -c 1-200 | awk '{printf "%s%%0A",$0}')"
           echo "::notice title=overflow-detail::$(grep -A3 '^OVERFLOW' test.txt | head -20 | cut -c 1-300 | awk '{printf "%s%%0A",$0}')"
           exit $code
       - name: Load signing key
