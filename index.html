@@ -306,7 +306,7 @@ async function load(){
   const reviewMap={};
   reviews.forEach(r=>(reviewMap[r.item_id||r.business_id]??=[]).push({id:r.id,customerName:r.customer_name,rating:r.rating,comment:r.comment}));
   return {
-    businesses:biz.map(b=>({id:b.id,ownerEmail:u&&b.owner_id===u.id?u.email:'',name:b.name,description:b.description,type:b.type,category:b.category,rating:Number(b.rating),reviewsCount:b.reviews_count,distance:b.distance,status:b.status,district:b.district,locality:b.locality,address:b.address,contact:b.contact,hours:b.hours,premium:b.premium,deliveryEnabled:b.delivery_enabled,deliveryFee:Number(b.delivery_fee),coverImage:b.cover_image,coverEmoji:b.cover_emoji,items:items.filter(i=>i.business_id===b.id).map(toItem)})),
+    businesses:biz.map(b=>({id:b.id,ownerEmail:u&&b.owner_id===u.id?u.email:'',name:b.name,description:b.description,type:b.type,category:b.category,rating:Number(b.rating),reviewsCount:b.reviews_count,distance:b.distance,status:b.status,state:b.state,district:b.district,locality:b.locality,address:b.address,contact:b.contact,hours:b.hours,premium:b.premium,deliveryEnabled:b.delivery_enabled,deliveryFee:Number(b.delivery_fee),coverImage:b.cover_image,coverEmoji:b.cover_emoji,items:items.filter(i=>i.business_id===b.id).map(toItem)})),
     reservations:orders.map(r=>({...common(r),code:codeOf[r.id]||'',items:r.items,subtotal:Number(r.subtotal),deliveryFee:Number(r.delivery_fee),total:Number(r.total),fulfillment:r.fulfillment,deliveryAddress:r.delivery_address})),
     bookings:bookings.map(r=>({...common(r),code:codeOf[r.id]||'',svcId:r.service_id,svcName:r.service_name,price:Number(r.price),duration:r.duration,date:r.date,time:r.time})),
     reviews:reviewMap,
@@ -317,7 +317,7 @@ async function load(){
 
 async function saveBiz(b,isNew){
   b.coverImage=await upload(b.coverImage);
-  const row={name:b.name,description:b.description||'',type:b.type,category:b.category,distance:b.distance,status:b.status,district:b.district||'',locality:b.locality||'',address:b.address||'',contact:b.contact||'',hours:b.hours||'',delivery_enabled:!!b.deliveryEnabled,delivery_fee:b.deliveryFee||0,cover_image:b.coverImage,cover_emoji:b.coverEmoji||'🏪'};
+  const row={name:b.name,description:b.description||'',type:b.type,category:b.category,distance:b.distance,status:b.status,state:b.state||'Odisha',district:b.district||'',locality:b.locality||'',address:b.address||'',contact:b.contact||'',hours:b.hours||'',delivery_enabled:!!b.deliveryEnabled,delivery_fee:b.deliveryFee||0,cover_image:b.coverImage,cover_emoji:b.coverEmoji||'🏪'};
   if(isNew){ const u=await currentUser(); changed(await sb.from('businesses').insert({id:b.id,owner_id:u.id,...row}).select('id')); }
   else changed(await sb.from('businesses').update(row).eq('id',b.id).select('id'));
 }
@@ -417,7 +417,7 @@ const st={
   loginForm:{email:'',password:''},authError:'',
   recovering:false,newPass:{a:'',b:''},
   location:'Keonjhar, Odisha',
-  locationDistrict:store('sorted.district')||'Keonjhar',locationLocality:store('sorted.locality')||'',
+  locationState:store('sorted.state')||'Odisha',locationDistrict:store('sorted.district')||'Keonjhar',locationLocality:store('sorted.locality')||'',
   locDraft:null,
   showLocationModal:false,showNotifications:false,
   cTab:'home',cType:null,cCategory:null,cBizId:null,cHighlight:null,
@@ -431,7 +431,7 @@ const st={
   pushOn:false,ordersTab:null,showSettings:false,cHighlightOrder:null,
   oBookGateId:null,oBookGateCode:'',oBookGateError:'',
   oExpandedOrderId:null,
-  newBus:{name:'',desc:'',type:'products',category:'Grocery',district:'',locality:'',address:'',phone:'',hours:'09:00 AM – 09:00 PM',image:null,delivery:false,deliveryFee:'40',newCategory:''},
+  newBus:{state:'Odisha',name:'',desc:'',type:'products',category:'Grocery',district:'',locality:'',address:'',phone:'',hours:'09:00 AM – 09:00 PM',image:null,delivery:false,deliveryFee:'40',newCategory:''},
   editBus:{},
   newItem:{type:'product',name:'',price:'',detail:'',emoji:'📦',photos:[],desc:'',editId:null},
   showDeleteBizConfirm:false,
@@ -449,7 +449,10 @@ const SLOTS=['09:00 AM','10:30 AM','11:30 AM','01:00 PM','03:30 PM','05:00 PM'];
 const LOCS=['Bhubaneswar, Odisha','Janpath Road, Bhubaneswar','Saheed Nagar, Bhubaneswar','Patia Square, Bhubaneswar','Jayadev Vihar, Bhubaneswar'];
 // Odisha district directory. Locality suggestions are editable: merchants can enter
 // any neighbourhood, town, block, village or market not shown in the suggestions.
-const ODISHA_DISTRICTS=['Angul','Balangir','Balasore','Bargarh','Bhadrak','Boudh','Cuttack','Deogarh','Dhenkanal','Gajapati','Ganjam','Jagatsinghpur','Jajpur','Jharsuguda','Kalahandi','Kandhamal','Kendrapara','Keonjhar','Khordha','Koraput','Malkangiri','Mayurbhanj','Nabarangpur','Nayagarh','Nuapada','Puri','Rayagada','Sambalpur','Subarnapur','Sundargarh'];
+// States and districts: igod.gov.in, via github.com/KTBsomen/Indian-state-district-json (MIT).
+const INDIA={"Andaman and Nicobar Islands":["Nicobars","North And Middle Andaman","South Andamans"],"Andhra Pradesh":["Alluri Sitharama Raju","Anakapalli","Ananthapuramu","Annamayya","Bapatla","Chittoor","Dr. B.R. Ambedkar Konaseema","East Godavari","Eluru","Guntur","Kakinada","Krishna","Kurnool","Markapuram","Nandyal","Ntr","Palnadu","Parvathipuram Manyam","Polavaram","Prakasam","Sri Potti Sriramulu Nellore","Sri Sathya Sai","Srikakulam","Tirupati","Visakhapatnam","Vizianagaram","West Godavari","Y.S.R. Kadapa"],"Arunachal Pradesh":["Anjaw","Bichom","Changlang","Dibang Valley","East Kameng","East Siang","Kamle","Keyi Panyor","Kra Daadi","Kurung Kumey","Leparada","Lohit","Longding","Lower Dibang Valley","Lower Siang","Lower Subansiri","Namsai","Pakke Kessang","Papum Pare","Shi Yomi","Siang","Tawang","Tirap","Upper Siang","Upper Subansiri","West Kameng","West Siang"],"Assam":["Bajali","Baksa","Barpeta","Biswanath","Bongaigaon","Cachar","Charaideo","Chirang","Darrang","Dhemaji","Dhubri","Dibrugarh","Dima Hasao","Goalpara","Golaghat","Hailakandi","Hojai","Jorhat","Kamrup","Kamrup Metro","Karbi Anglong","Kokrajhar","Lakhimpur","Majuli","Marigaon","Nagaon","Nalbari","Sivasagar","Sonitpur","South Salmara Mancachar","Sribhumi","Tamulpur","Tinsukia","Udalguri","West Karbi Anglong"],"Bihar":["Araria","Arwal","Aurangabad","Banka","Begusarai","Bhagalpur","Bhojpur","Buxar","Darbhanga","Gaya","Gopalganj","Jamui","Jehanabad","Kaimur (Bhabua)","Katihar","Khagaria","Kishanganj","Lakhisarai","Madhepura","Madhubani","Munger","Muzaffarpur","Nalanda","Nawada","Pashchim Champaran","Patna","Purbi Champaran","Purnia","Rohtas","Saharsa","Samastipur","Saran","Sheikhpura","Sheohar","Sitamarhi","Siwan","Supaul","Vaishali"],"Chandigarh":["Chandigarh"],"Chhattisgarh":["Balod","Balodabazar-Bhatapara","Balrampur-Ramanujganj","Bastar","Bemetara","Bijapur","Bilaspur","Dakshin Bastar Dantewada","Dhamtari","Durg","Gariyaband","Gaurela-Pendra-Marwahi","Janjgir-Champa","Jashpur","Kabeerdham","Khairagarh-Chhuikhadan-Gandai","Kondagaon","Korba","Korea","Mahasamund","Manendragarh-Chirmiri-Bharatpur(M C B)","Mohla-Manpur-Ambagarh Chouki","Mungeli","Narayanpur","Raigarh","Raipur","Rajnandgaon","Sakti","Sarangarh-Bilaigarh","Sukma","Surajpur","Surguja","Uttar Bastar Kanker"],"Dadra and Nagar Haveli and Daman and Diu":["Dadra And Nagar Haveli","Daman","Diu"],"Delhi":["Central","Central North","East","New Delhi","North","North East","North West","Old Delhi","Outer North","South","South East","South West","West"],"Goa":["Kushavati","North Goa","South Goa"],"Gujarat":["Ahmedabad","Amreli","Anand","Arvalli","Banas Kantha","Bharuch","Bhavnagar","Botad","Chhotaudepur","Dahod","Dangs","Devbhumi Dwarka","Gandhinagar","Gir Somnath","Jamnagar","Junagadh","Kachchh","Kheda","Mahesana","Mahisagar","Morbi","Narmada","Navsari","Panch Mahals","Patan","Porbandar","Rajkot","Sabar Kantha","Surat","Surendranagar","Tapi","Vadodara","Valsad","Vav-Tharad"],"Haryana":["Ambala","Bhiwani","Charkhi Dadri","Faridabad","Fatehabad","Gurugram","Hansi","Hisar","Jhajjar","Jind","Kaithal","Karnal","Kurukshetra","Mahendragarh","Nuh","Palwal","Panchkula","Panipat","Rewari","Rohtak","Sirsa","Sonipat","Yamunanagar"],"Himachal Pradesh":["Bilaspur","Chamba","Hamirpur","Kangra","Kinnaur","Kullu","Lahaul And Spiti","Mandi","Shimla","Sirmaur","Solan","Una"],"Jammu and Kashmir":["Anantnag","Bandipora","Baramulla","Budgam","Doda","Ganderbal","Jammu","Kathua","Kishtwar","Kulgam","Kupwara","Poonch","Pulwama","Rajouri","Ramban","Reasi","Samba","Shopian","Srinagar","Udhampur"],"Jharkhand":["Bokaro","Chatra","Deoghar","Dhanbad","Dumka","East Singhbum","Garhwa","Giridih","Godda","Gumla","Hazaribagh","Jamtara","Khunti","Koderma","Latehar","Lohardaga","Pakur","Palamu","Ramgarh","Ranchi","Sahebganj","Saraikela Kharsawan","Simdega","West Singhbhum"],"Karnataka":["Bagalkote","Ballari","Belagavi","Bengaluru Rural","Bengaluru South","Bengaluru Urban","Bidar","Chamarajanagar","Chikkaballapura","Chikkamagaluru","Chitradurga","Dakshina Kannada","Davanagere","Dharwad","Gadag","Hassan","Haveri","Kalaburagi","Kodagu","Kolar","Koppal","Mandya","Mysuru","Raichur","Shivamogga","Tumakuru","Udupi","Uttara Kannada","Vijayanagara","Vijayapura","Yadgir"],"Kerala":["Alappuzha","Ernakulam","Idukki","Kannur","Kasaragod","Kollam","Kottayam","Kozhikode","Malappuram","Palakkad","Pathanamthitta","Thiruvananthapuram","Thrissur","Wayanad"],"Ladakh":["Kargil","Leh Ladakh"],"Lakshadweep":["Lakshadweep District"],"Madhya Pradesh":["Agar-Malwa","Alirajpur","Anuppur","Ashoknagar","Balaghat","Barwani","Betul","Bhind","Bhopal","Burhanpur","Chhatarpur","Chhindwara","Damoh","Datia","Dewas","Dhar","Dindori","Guna","Gwalior","Harda","Indore","Jabalpur","Jhabua","Katni","Khandwa (East Nimar)","Khargone (West Nimar)","MAUGANJ","Maihar","Mandla","Mandsaur","Morena","Narmadapuram","Narsimhapur","Neemuch","Niwari","Pandhurna","Panna","Raisen","Rajgarh","Ratlam","Rewa","Sagar","Satna","Sehore","Seoni","Shahdol","Shajapur","Sheopur","Shivpuri","Sidhi","Singrauli","Tikamgarh","Ujjain","Umaria","Vidisha"],"Maharashtra":["Ahilyanagar","Akola","Amravati","Beed","Bhandara","Buldhana","Chandrapur","Chhatrapati Sambhajinagar","Dharashiv","Dhule","Gadchiroli","Gondia","Hingoli","Jalgaon","Jalna","Kolhapur","Latur","Mumbai","Mumbai Suburban","Nagpur","Nanded","Nandurbar","Nashik","Palghar","Parbhani","Pune","Raigad","Ratnagiri","Sangli","Satara","Sindhudurg","Solapur","Thane","Wardha","Washim","Yavatmal"],"Manipur":["Bishnupur","Chandel","Churachandpur","Imphal East","Imphal West","Jiribam","Kakching","Kamjong","Kangpokpi","Noney","Pherzawl","Senapati","Tamenglong","Tengnoupal","Thoubal","Ukhrul"],"Meghalaya":["East Garo Hills","East Jaintia Hills","East Khasi Hills","Eastern West Khasi Hills","North Garo Hills","Ri Bhoi","South Garo Hills","South West Garo Hills","South West Khasi Hills","West Garo Hills","West Jaintia Hills","West Khasi Hills"],"Mizoram":["Aizawl","Champhai","Hnahthial","Khawzawl","Kolasib","Lawngtlai","Lunglei","Mamit","Saitual","Serchhip","Siaha"],"Nagaland":["Chumoukedima","Dimapur","Kiphire","Kohima","Longleng","Meluri","Mokokchung","Mon","Niuland","Noklak","Peren","Phek","Shamator","Tseminyu","Tuensang","Wokha","Zunheboto"],"Odisha":["Angul","Balangir","Balasore","Bargarh","Bhadrak","Boudh","Cuttack","Deogarh","Dhenkanal","Gajapati","Ganjam","Jagatsinghpur","Jajpur","Jharsuguda","Kalahandi","Kandhamal","Kendrapara","Keonjhar","Khordha","Koraput","Malkangiri","Mayurbhanj","Nabarangpur","Nayagarh","Nuapada","Puri","Rayagada","Sambalpur","Subarnapur","Sundargarh"],"Puducherry":["Karaikal","Puducherry"],"Punjab":["Amritsar","Barnala","Bathinda","Faridkot","Fatehgarh Sahib","Fazilka","Ferozepur","Gurdaspur","Hoshiarpur","Jalandhar","Kapurthala","Ludhiana","Malerkotla","Mansa","Moga","Pathankot","Patiala","Rupnagar","S.A.S Nagar","Sangrur","Shahid Bhagat Singh Nagar","Sri Muktsar Sahib","Tarn Taran"],"Rajasthan":["Ajmer","Alwar","Balotra","Banswara","Baran","Barmer","Beawar","Bharatpur","Bhilwara","Bikaner","Bundi","Chittorgarh","Churu","Dausa","Deeg","Dholpur","Didwana-Kuchaman","Dungarpur","Ganganagar","Hanumangarh","Jaipur","Jaisalmer","Jalore","Jhalawar","Jhunjhunu","Jodhpur","Karauli","Khairthal-Tijara","Kota","Kotputli-Behror","Nagaur","Pali","Phalodi","Pratapgarh","Rajsamand","Salumbar","Sawai Madhopur","Sikar","Sirohi","Tonk","Udaipur"],"Sikkim":["Gangtok","Gyalshing","Mangan","Namchi","Pakyong","Soreng"],"Tamil Nadu":["Ariyalur","Chengalpattu","Chennai","Coimbatore","Cuddalore","Dharmapuri","Dindigul","Erode","Kallakurichi","Kancheepuram","Kanniyakumari","Karur","Krishnagiri","Madurai","Mayiladuthurai","Nagapattinam","Namakkal","Perambalur","Pudukkottai","Ramanathapuram","Ranipet","Salem","Sivaganga","Tenkasi","Thanjavur","The Nilgiris","Theni","Thiruvallur","Thiruvarur","Thoothukkudi","Tiruchirappalli","Tirunelveli","Tirupathur","Tiruppur","Tiruvannamalai","Vellore","Viluppuram","Virudhunagar"],"Telangana":["Adilabad","Bhadradri Kothagudem","Hanumakonda","Hyderabad","Jagitial","Jangoan","Jayashankar Bhupalapally","Jogulamba Gadwal","Kamareddy","Karimnagar","Khammam","Kumuram Bheem Asifabad","Mahabubabad","Mahabubnagar","Mancherial","Medak","Medchal Malkajgiri","Mulugu","Nagarkurnool","Nalgonda","Narayanpet","Nirmal","Nizamabad","Peddapalli","Rajanna Sircilla","Ranga Reddy","Sangareddy","Siddipet","Suryapet","Vikarabad","Wanaparthy","Warangal","Yadadri Bhuvanagiri"],"Tripura":["Dhalai","Gomati","Khowai","North Tripura","Sepahijala","South Tripura","Unakoti","West Tripura"],"Uttar Pradesh":["Agra","Aligarh","Ambedkar Nagar","Amethi","Amroha","Auraiya","Ayodhya","Azamgarh","Baghpat","Bahraich","Ballia","Balrampur","Banda","Bara Banki","Bareilly","Basti","Bhadohi","Bijnor","Budaun","Bulandshahr","Chandauli","Chitrakoot","Deoria","Etah","Etawah","Farrukhabad","Fatehpur","Firozabad","Gautam Buddha Nagar","Ghaziabad","Ghazipur","Gonda","Gorakhpur","Hamirpur","Hapur","Hardoi","Hathras","Jalaun","Jaunpur","Jhansi","Kannauj","Kanpur Dehat","Kanpur Nagar","Kasganj","Kaushambi","Kheri","Kushinagar","Lalitpur","Lucknow","Mahoba","Mahrajganj","Mainpuri","Mathura","Mau","Meerut","Mirzapur","Moradabad","Muzaffarnagar","Pilibhit","Pratapgarh","Prayagraj","Rae Bareli","Rampur","Saharanpur","Sambhal","Sant Kabir Nagar","Shahjahanpur","Shamli","Shrawasti","Siddharthnagar","Sitapur","Sonbhadra","Sultanpur","Unnao","Varanasi"],"Uttarakhand":["Almora","Bageshwar","Chamoli","Champawat","Dehradun","Haridwar","Nainital","Pauri Garhwal","Pithoragarh","Rudraprayag","Tehri Garhwal","Udham Singh Nagar","Uttarkashi"],"West Bengal":["Alipurduar","Bankura","Birbhum","Cooch Behar","Dakshin Dinajpur","Darjeeling","Hooghly","Howrah","Jalpaiguri","Jhargram","Kalimpong","Kolkata","Malda","Murshidabad","Nadia","North 24 Parganas","Paschim Bardhaman","Paschim Medinipur","Purba Bardhaman","Purba Medinipur","Purulia","South 24 Parganas","Uttar Dinajpur"]};
+const stateOptions=sel=>Object.keys(INDIA).map(x=>`<option value="${esc(x)}" ${x===sel?'selected':''}>${esc(x)}</option>`).join('');
+const districtOptions=(state,sel)=>(INDIA[state]||[]).map(x=>`<option value="${esc(x)}" ${x===sel?'selected':''}>${esc(x)}</option>`).join('');
 const ODISHA_LOCALITIES={
 'Angul':['Angul','Talcher','Athmallik','Pallahara','Chhendipada','Banarpal','Kaniha','Kishorenagar'],
 'Balangir':['Balangir','Titilagarh','Patnagarh','Kantabanji','Tusura','Loisingha','Agalpur','Deogaon','Puintala','Belpara'],
@@ -482,18 +485,20 @@ const ODISHA_LOCALITIES={
 'Subarnapur':['Sonepur','Birmaharajpur','Binika','Tarva','Dunguripali','Ullunda'],
 'Sundargarh':['Sundargarh','Rourkela','Rajgangpur','Biramitrapur','Bonai','Koira','Hemgir','Lathikata','Bisra','Kutra','Tangarpali','Lahunipada']
 };
-function localityOptionsHtml(district,selected=''){
- const opts=ODISHA_LOCALITIES[district]||[];
+function localityOptionsHtml(district,selected='',state='Odisha'){
+ const opts=state==='Odisha'?ODISHA_LOCALITIES[district]||[]:[];
  return opts.map(x=>`<option value="${esc(x)}" ${selected===x?'selected':''}>${esc(x)}</option>`).join('');
 }
 
 // Customer-side location filter. District is required; locality is optional.
 function customerVisibleBusinesses(){
  const district=String(st.locationDistrict||'').trim().toLowerCase();
+ const state=st.locationState||'Odisha';
  const locality=String(st.locationLocality||'').trim().toLowerCase();
  return db.businesses.filter(b=>{
    const bd=String(b.district||'').trim().toLowerCase();
    const bl=String(b.locality||'').trim().toLowerCase();
+   if((b.state||'Odisha')!==state)return false;
    if(district && bd!==district)return false;
    if(locality && bl!==locality && !bl.includes(locality))return false;
    return true;
@@ -501,13 +506,14 @@ function customerVisibleBusinesses(){
 }
 function customerLocationLabel(){
  const district=st.locationDistrict||'Keonjhar';
- return (st.locationLocality?st.locationLocality+', ':'')+district+', Odisha';
+ return (st.locationLocality?st.locationLocality+', ':'')+district+', '+(st.locationState||'Odisha');
 }
 function applyCustomerLocation(){
- const d=document.getElementById('customerLocDistrict')?.value||'Keonjhar';
+ const state=document.getElementById('customerLocState')?.value||st.locationState||'Odisha';
+ const d=document.getElementById('customerLocDistrict')?.value||st.locationDistrict||'Keonjhar';
  const l=(document.getElementById('customerLocLocality')?.value||'').trim();
- st.locationDistrict=d;st.locationLocality=l;st.location=customerLocationLabel();
- store('sorted.district',d);store('sorted.locality',l);st.locDraft=null;
+ st.locationState=state;st.locationDistrict=d;st.locationLocality=l;st.location=customerLocationLabel();
+ store('sorted.state',state);store('sorted.district',d);store('sorted.locality',l);st.locDraft=null;
  st.showLocationModal=false;st.cBizId=null;st.cItemDetail=null;st.cCategory=null;st.cType=null;
  toast('Location updated','info');render();
 }
@@ -1292,7 +1298,7 @@ function createBiz(){
   const id='bus_'+uid();
   const biz={
     id,ownerEmail:s.user.email,name:nb.name,description:nb.desc,type:nb.type,category:nb.category,
-    rating:5.0,reviewsCount:0,distance:'0.1 km',status:'Open',district:nb.district,locality:nb.locality.trim(),address:nb.address,contact:nb.phone,
+    rating:5.0,reviewsCount:0,distance:'0.1 km',status:'Open',state:nb.state,district:nb.district,locality:nb.locality.trim(),address:nb.address,contact:nb.phone,
     hours:nb.hours,premium:false,
     deliveryEnabled:nb.type==='products'?nb.delivery:false,
     deliveryFee:parseFloat(nb.deliveryFee)||0,
@@ -1303,7 +1309,7 @@ function createBiz(){
   db.businesses.push(biz);
   s.activeBizId=id;
   st.oShowAddBiz=false;
-  st.newBus={name:'',desc:'',type:'products',category:'Grocery',district:'',locality:'',address:'',phone:'',hours:'09:00 AM – 09:00 PM',image:null,delivery:false,deliveryFee:'40',newCategory:''};
+  st.newBus={state:'Odisha',name:'',desc:'',type:'products',category:'Grocery',district:'',locality:'',address:'',phone:'',hours:'09:00 AM – 09:00 PM',image:null,delivery:false,deliveryFee:'40',newCategory:''};
   toast('Business registered!');render();
   cloud(()=>window.api.saveBiz(biz,true));
 }
@@ -1372,7 +1378,7 @@ function saveEditBiz(){
   }
   Object.assign(ob,{
     name:eb.name,description:eb.desc,type:eb.type,category:eb.category,
-    address:eb.address,district:eb.district,locality:(eb.locality||'').trim(),contact:eb.phone,hours:eb.hours,status:eb.status||ob.status,
+    address:eb.address,state:eb.state,district:eb.district,locality:(eb.locality||'').trim(),contact:eb.phone,hours:eb.hours,status:eb.status||ob.status,
     deliveryEnabled:eb.type==='products'?eb.delivery:false,
     deliveryFee:parseFloat(eb.deliveryFee)||0
   });
@@ -1402,7 +1408,7 @@ function updateCover(bizId,dataUrl){
 
 function openEditBiz(){
   const ob=activeBiz();if(!ob)return;
-  st.editBus={name:ob.name,desc:ob.description,type:ob.type,category:ob.category,address:ob.address,district:ob.district||'',locality:ob.locality||'',phone:ob.contact,hours:ob.hours,status:ob.status,delivery:!!ob.deliveryEnabled,deliveryFee:String(ob.deliveryFee||40),image:undefined,newCategory:''};
+  st.editBus={name:ob.name,desc:ob.description,type:ob.type,category:ob.category,address:ob.address,state:ob.state||'Odisha',district:ob.district||'',locality:ob.locality||'',phone:ob.contact,hours:ob.hours,status:ob.status,delivery:!!ob.deliveryEnabled,deliveryFee:String(ob.deliveryFee||40),image:undefined,newCategory:''};
   st.oShowEditBiz=true;render();
 }
 
@@ -2597,14 +2603,15 @@ function renderModals(){
       <div class="modal-box">
         <div class="modal-head"><h3>Choose your location</h3><button class="x-btn" onclick="st.showLocationModal=false;render()">${I.x}</button></div>
         <p class="small-muted" style="margin:0 0 14px;">Choose a district to discover nearby businesses. You can narrow it down to a town or locality.</p>
+        <div class="field"><label class="flbl">STATE</label>
+          <select id="customerLocState" class="form-input" onchange="st.locDraft={state:this.value,district:INDIA[this.value][0],locality:''};render()">${stateOptions((st.locDraft||{}).state||st.locationState)}</select>
+        </div>
         <div class="field"><label class="flbl">DISTRICT</label>
-          <select id="customerLocDistrict" class="form-input" onchange="st.locDraft={district:this.value,locality:''};render()">
-            ${ODISHA_DISTRICTS.map(d=>`<option value="${esc(d)}" ${(st.locDraft||{district:st.locationDistrict}).district===d?'selected':''}>${esc(d)}</option>`).join('')}
-          </select>
+          <select id="customerLocDistrict" class="form-input" onchange="st.locDraft={state:document.getElementById('customerLocState').value,district:this.value,locality:''};render()">${districtOptions((st.locDraft||{}).state||st.locationState,(st.locDraft||{}).district||st.locationDistrict)}</select>
         </div>
         <div class="field"><label class="flbl">LOCALITY / TOWN (OPTIONAL)</label>
-          <input id="customerLocLocality" data-f="loc-locality" oninput="(st.locDraft??={district:document.getElementById('customerLocDistrict').value}).locality=this.value" class="form-input" list="customer-locality-options" placeholder="e.g. Patia, Keonjhar, Barbil" value="${esc((st.locDraft?st.locDraft.locality:st.locationLocality)||'')}" />
-          <datalist id="customer-locality-options">${[...(ODISHA_LOCALITIES[(st.locDraft||{district:st.locationDistrict}).district]||[]),...db.businesses.filter(b=>String(b.district||'').toLowerCase()===String((st.locDraft||{district:st.locationDistrict}).district||'').toLowerCase()).map(b=>b.locality).filter(Boolean)].filter((x,i,a)=>a.indexOf(x)===i).map(x=>`<option value="${esc(x)}"></option>`).join('')}</datalist>
+          <input id="customerLocLocality" data-f="loc-locality" oninput="(st.locDraft??={state:document.getElementById('customerLocState').value,district:document.getElementById('customerLocDistrict').value}).locality=this.value" class="form-input" list="customer-locality-options" placeholder="Type your town or area" value="${esc((st.locDraft?st.locDraft.locality:st.locationLocality)||'')}" />
+          <datalist id="customer-locality-options">${(()=>{const state=(st.locDraft||{}).state||st.locationState,d=(st.locDraft||{}).district||st.locationDistrict;return[...new Set([...(state==='Odisha'?ODISHA_LOCALITIES[d]||[]:[]),...db.businesses.filter(b=>(b.state||'Odisha')===state&&b.district===d).map(b=>b.locality).filter(Boolean)])].map(x=>`<option value="${esc(x)}"></option>`).join('');})()}</datalist>
         </div>
         <button class="btn-green" style="width:100%;" onclick="applyCustomerLocation()">Show businesses</button>
         <button class="btn-ghost" style="width:100%;margin-top:8px;" onclick="st.locationLocality='';applyCustomerLocation()">Show all of this district</button>
@@ -2683,9 +2690,10 @@ function renderModals(){
           </select></div>
         </div>
         ${nb.category==='__new__'?`<div class="field" style="margin-top:-4px;"><label class="flbl">New Category Name *</label><input class="form-input" data-f="nb-newcat" placeholder="e.g. Stationery" value="${esc(nb.newCategory)}" oninput="st.newBus.newCategory=this.value"></div>`:''}
+        <div class="field"><label class="flbl">State *</label><select class="form-input" onchange="st.newBus.state=this.value;st.newBus.district='';st.newBus.locality='';render()">${stateOptions(nb.state)}</select></div>
         <div class="grid2" style="margin-bottom:12px;">
-          <div><label class="flbl">District *</label><select class="form-input" onchange="st.newBus.district=this.value;st.newBus.locality='';render()"><option value="">Select district</option>${ODISHA_DISTRICTS.map(d=>`<option value="${esc(d)}" ${nb.district===d?'selected':''}>${esc(d)}</option>`).join('')}</select></div>
-          <div><label class="flbl">Locality / Town / Area *</label><input class="form-input" data-f="nb-locality" list="nb-locality-options" placeholder="Select or type locality" value="${esc(nb.locality)}" oninput="st.newBus.locality=this.value"><datalist id="nb-locality-options">${localityOptionsHtml(nb.district,nb.locality)}</datalist></div>
+          <div><label class="flbl">District *</label><select class="form-input" onchange="st.newBus.district=this.value;st.newBus.locality='';render()"><option value="">Select district</option>${districtOptions(nb.state,nb.district)}</select></div>
+          <div><label class="flbl">Locality / Town / Area *</label><input class="form-input" data-f="nb-locality" list="nb-locality-options" placeholder="Select or type locality" value="${esc(nb.locality)}" oninput="st.newBus.locality=this.value"><datalist id="nb-locality-options">${localityOptionsHtml(nb.district,nb.locality,nb.state)}</datalist></div>
         </div>
         <div class="field"><label class="flbl">Full Address *</label><input class="form-input" data-f="nb-addr" placeholder="House, street, landmark, PIN" value="${esc(nb.address)}" oninput="st.newBus.address=this.value"></div>
         <div class="grid2" style="margin-bottom:12px;">
@@ -2728,9 +2736,10 @@ function renderModals(){
           </select></div>
         </div>
         ${eb.category==='__new__'?`<div class="field" style="margin-top:-4px;"><label class="flbl">New Category Name *</label><input class="form-input" data-f="eb-newcat" placeholder="e.g. Stationery" value="${esc(eb.newCategory||'')}" oninput="st.editBus.newCategory=this.value"></div>`:''}
+        <div class="field"><label class="flbl">State *</label><select class="form-input" onchange="st.editBus.state=this.value;st.editBus.district='';st.editBus.locality='';render()">${stateOptions(eb.state)}</select></div>
         <div class="grid2" style="margin-bottom:12px;">
-          <div><label class="flbl">District *</label><select class="form-input" onchange="st.editBus.district=this.value;st.editBus.locality='';render()"><option value="">Select district</option>${ODISHA_DISTRICTS.map(d=>`<option value="${esc(d)}" ${eb.district===d?'selected':''}>${esc(d)}</option>`).join('')}</select></div>
-          <div><label class="flbl">Locality / Town / Area *</label><input class="form-input" data-f="eb-locality" list="eb-locality-options" placeholder="Select or type locality" value="${esc(eb.locality||'')}" oninput="st.editBus.locality=this.value"><datalist id="eb-locality-options">${localityOptionsHtml(eb.district,eb.locality||'')}</datalist></div>
+          <div><label class="flbl">District *</label><select class="form-input" onchange="st.editBus.district=this.value;st.editBus.locality='';render()"><option value="">Select district</option>${districtOptions(eb.state,eb.district)}</select></div>
+          <div><label class="flbl">Locality / Town / Area *</label><input class="form-input" data-f="eb-locality" list="eb-locality-options" placeholder="Select or type locality" value="${esc(eb.locality||'')}" oninput="st.editBus.locality=this.value"><datalist id="eb-locality-options">${localityOptionsHtml(eb.district,eb.locality||'',eb.state)}</datalist></div>
         </div>
         <div class="field"><label class="flbl">Full Address</label><input class="form-input" data-f="eb-addr" value="${esc(eb.address)}" oninput="st.editBus.address=this.value"></div>
         <div class="grid2" style="margin-bottom:12px;">
