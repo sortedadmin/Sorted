@@ -308,7 +308,7 @@ async function load(){
   return {
     businesses:biz.map(b=>({id:b.id,ownerEmail:u&&b.owner_id===u.id?u.email:'',name:b.name,description:b.description,type:b.type,category:b.category,rating:Number(b.rating),reviewsCount:b.reviews_count,distance:b.distance,status:b.status,state:b.state,district:b.district,locality:b.locality,address:b.address,contact:b.contact,hours:b.hours,premium:b.premium,deliveryEnabled:b.delivery_enabled,deliveryFee:Number(b.delivery_fee),coverImage:b.cover_image,coverEmoji:b.cover_emoji,items:items.filter(i=>i.business_id===b.id).map(toItem)})),
     reservations:orders.map(r=>({...common(r),code:codeOf[r.id]||'',items:r.items,subtotal:Number(r.subtotal),deliveryFee:Number(r.delivery_fee),total:Number(r.total),fulfillment:r.fulfillment,deliveryAddress:r.delivery_address})),
-    bookings:bookings.map(r=>({...common(r),code:codeOf[r.id]||'',svcId:r.service_id,svcName:r.service_name,price:Number(r.price),duration:r.duration,date:r.date,time:r.time})),
+    bookings:bookings.map(r=>({...common(r),code:codeOf[r.id]||'',svcId:r.service_id,svcName:r.service_name,price:Number(r.price),duration:r.duration,date:r.date,time:r.time,address:r.address||''})),
     reviews:reviewMap,
     notifications:u?{[u.email]:notifs.map(n=>({id:n.id,title:n.title,message:n.message,link:n.link,read:n.read,timestamp:Date.parse(n.created_at)}))}:{},
     categories:{products:cats.filter(c=>c.type==='products').map(c=>c.name),services:cats.filter(c=>c.type==='services').map(c=>c.name)}
@@ -350,7 +350,7 @@ window.api={
   findByCode:async(code)=>ok(await sb.rpc('find_by_code',{p_code:code})),
   placeOrder:async(biz,cart,fulfillment,address)=>ok(await sb.rpc('place_order',{p_business:biz,p_cart:cart,p_fulfillment:fulfillment,p_address:address})),
   setOrderStatus:async(id,status,code)=>ok(await sb.rpc('set_order_status',{p_id:id,p_status:status,p_code:code||null})),
-  createBooking:async(biz,svc,date,time)=>ok(await sb.rpc('create_booking',{p_business:biz,p_service:svc,p_date:date,p_time:time})),
+  createBooking:async(biz,svc,date,time,address)=>ok(await sb.rpc('create_booking',{p_business:biz,p_service:svc,p_date:date,p_time:time,p_address:address})),
   cancelOrder:async(id)=>ok(await sb.rpc('cancel_my_order',{p_id:id})),
   cancelBooking:async(id)=>ok(await sb.rpc('cancel_my_booking',{p_id:id})),
   savePush:async(s)=>ok(await sb.rpc('save_push_subscription',{p_endpoint:s.endpoint,p_p256dh:s.keys.p256dh,p_auth:s.keys.auth})),
@@ -428,7 +428,7 @@ const st={
   oVerifyCode:'',oVerifyResult:null,oVerifyError:null,
   oDeliveryGateId:null,oDeliveryGateCode:'',oDeliveryGateError:'',
   oPickupGateId:null,oPickupGateCode:'',oPickupGateError:'',
-  pushOn:false,ordersTab:null,showSettings:false,cHighlightOrder:null,
+  pushOn:false,cOpen:{},ordersTab:null,showSettings:false,cHighlightOrder:null,
   oBookGateId:null,oBookGateCode:'',oBookGateError:'',
   oExpandedOrderId:null,
   newBus:{state:'Odisha',name:'',desc:'',type:'products',category:'Grocery',district:'',locality:'',address:'',phone:'',hours:'09:00 AM – 09:00 PM',image:null,delivery:false,deliveryFee:'40',newCategory:''},
@@ -612,7 +612,7 @@ function openLink(link){
   st.showNotifications=false;st.showLocationModal=false;
   if(st.view==='customer'){
     st.cBizId=null;st.cType=null;st.cCategory=null;st.cItemDetail=null;
-    st.cTab=link.tab||'orders';st.cHighlightOrder=link.orderId||null;
+    st.cTab=link.tab||'orders';st.cHighlightOrder=link.orderId||null;if(link.orderId)st.cOpen[link.orderId]=true;
   }else if(st.view==='owner'){
     st.oTab=link.tab||'orders';st.oShowVerify=false;
     st.oExpandedOrderId=link.orderId||null;
@@ -1144,13 +1144,15 @@ function bookService(bizId,itemId){
   if(!requireCustomerLogin())return;
   if(getBiz(bizId)?.status!=='Open'){toast('This provider is closed right now','warning');return;}
   const tmr=new Date();tmr.setDate(tmr.getDate()+1);
-  st.cBookingDraft={bizId,itemId,date:localDate(tmr),time:'10:30 AM'};render();
+  const last=db.bookings.filter(b=>b.customerEmail===cSession()?.user.email&&b.address).sort((a,b)=>b.timestamp-a.timestamp)[0];
+  st.cBookingDraft={bizId,itemId,date:localDate(tmr),time:'10:30 AM',address:last?.address||''};render();
 }
 
 async function confirmBooking(){
   const d=st.cBookingDraft;if(!d||!cSession()||d.busy)return;
+  if(!(d.address||'').trim()){toast('Enter the address where the service is needed','error');return;}
   d.busy=true;
-  const done=await cloud(async()=>{await window.api.createBooking(d.bizId,d.itemId,d.date,d.time);});
+  const done=await cloud(async()=>{await window.api.createBooking(d.bizId,d.itemId,d.date,d.time,d.address.trim());});
   d.busy=false;
   if(!done)return;
   st.cBookingDraft=null;st.cTab='orders';st.ordersTab='services';
@@ -1227,62 +1229,54 @@ async function verifyCode(){
   render();
 }
 
+// A narrow till receipt, like a supermarket bill (80 mm roll).
+function billHtml(orderId,orderType){
+  const isOrder=orderType==='reservation';
+  const r=(isOrder?db.reservations:db.bookings).find(x=>x.id===orderId);
+  if(!r)return null;
+  const shop=getBiz(r.bizId)||{};
+  const n=v=>Number(v||0).toLocaleString('en-IN',{maximumFractionDigits:2});
+  const row=(a,b,cls='')=>`<div class="row ${cls}"><span>${a}</span><span>${b}</span></div>`;
+  const items=isOrder?r.items:[{name:r.svcName,qty:1,price:r.price}];
+  const addr=isOrder?(r.fulfillment==='delivery'?r.deliveryAddress?.address:''):r.address;
+  const phone=(isOrder&&r.deliveryAddress?.phone)||r.customerPhone;
+  return`<div class="bill">
+    <div class="c big">${esc(r.bizName)}</div>
+    ${shop.address?`<div class="c">${esc([shop.address,shop.locality,shop.district].filter(Boolean).join(', '))}</div>`:''}
+    ${shop.contact?`<div class="c">Ph: ${esc(shop.contact)}</div>`:''}
+    <hr><div class="c b">${isOrder?'BILL':'SERVICE BILL'}</div><hr>
+    ${row('Bill No',esc(String(r.id).slice(-6).toUpperCase()))}
+    ${row('Date',new Date(r.timestamp).toLocaleString('en-IN',{dateStyle:'short',timeStyle:'short'}))}
+    ${row('Type',isOrder?(r.fulfillment==='delivery'?'Home Delivery':'Self Pickup'):'Service')}
+    ${isOrder?'':row('Visit',esc(r.date+' '+r.time))}
+    <hr>
+    <div>Customer: ${esc(r.customerName)}</div>
+    ${phone?`<div>Phone: ${esc(phone)}</div>`:''}
+    ${addr?`<div>Address: ${esc(addr)}</div>`:''}
+    <hr>
+    <table><tr><th>Item</th><th>Qty</th><th>Rate</th><th>Amt</th></tr>
+    ${items.map(i=>`<tr><td>${esc(i.name)}</td><td>${i.qty}</td><td>${n(i.price)}</td><td>${n(i.price*i.qty)}</td></tr>`).join('')}</table>
+    <hr>
+    ${row('Items: '+items.length,'Qty: '+items.reduce((t,i)=>t+Number(i.qty),0))}
+    ${isOrder&&r.deliveryFee?row('Subtotal',n(r.subtotal))+row('Delivery',n(r.deliveryFee)):''}
+    ${row('TOTAL','₹'+n(isOrder?r.total:r.price),'big')}
+    <hr><div class="c">Thank you! Visit again</div><div class="c">Ordered on SORTED</div>
+  </div>`;
+}
 function printInvoice(orderId,orderType){
-  const res=orderType==='reservation'?db.reservations.find(r=>r.id===orderId):null;
-  const bk=orderType==='booking'?db.bookings.find(b=>b.id===orderId):null;
-  const w=window.open('','_blank','width=500,height=700');
-  if(!w){toast('Allow pop-ups to print the invoice','warning');return;}
-  const now=new Date().toLocaleString();
-  let body='';
-  if(res){
-    const isDel=res.fulfillment==='delivery';
-    body=`<div style="font-family:sans-serif;padding:24px;max-width:420px;margin:auto;">
-      <div style="text-align:center;margin-bottom:20px;"><h1 style="font-size:22px;font-weight:900;margin:0;">SORTED</h1>
-      <p style="font-size:11px;color:#666;margin:4px 0 0;">Hyperlocal Commerce Platform</p>
-      <hr style="margin:12px 0;border:none;border-top:2px solid #eee;"><h2 style="font-size:14px;font-weight:800;margin:0;">INVOICE / ORDER RECEIPT</h2></div>
-      <table style="width:100%;font-size:12px;border-collapse:collapse;">
-        ${res.code?`<tr><td style="color:#666;padding:4px 0;">Order Code</td><td style="font-weight:800;text-align:right;">${esc(res.code)}</td></tr>`:''}
-        <tr><td style="color:#666;padding:4px 0;">Date</td><td style="text-align:right;">${new Date(res.timestamp).toLocaleString()}</td></tr>
-        <tr><td style="color:#666;padding:4px 0;">Business</td><td style="font-weight:700;text-align:right;">${esc(res.bizName)}</td></tr>
-        <tr><td style="color:#666;padding:4px 0;">Customer</td><td style="text-align:right;">${esc(res.customerName)}</td></tr>
-        <tr><td style="color:#666;padding:4px 0;">Phone</td><td style="text-align:right;">${esc(res.customerPhone||'—')}</td></tr>
-        <tr><td style="color:#666;padding:4px 0;">Type</td><td style="text-align:right;font-weight:700;">${isDel?'Home Delivery':'Self Pickup'}</td></tr>
-        ${isDel&&res.deliveryAddress?`<tr><td style="color:#666;padding:4px 0;vertical-align:top;">Deliver To</td><td style="text-align:right;">${esc(res.deliveryAddress.address)}<br>${esc(res.deliveryAddress.phone)}</td></tr>`:''}
-      </table>
-      <hr style="margin:14px 0;border:none;border-top:1px dashed #ccc;">
-      <table style="width:100%;font-size:12px;border-collapse:collapse;">
-        <thead><tr style="border-bottom:1px solid #eee;"><th style="text-align:left;padding:4px 0;color:#666;">Item</th><th style="text-align:center;color:#666;">Qty</th><th style="text-align:right;color:#666;">Amount</th></tr></thead>
-        <tbody>${res.items.map(i=>`<tr><td style="padding:5px 0;">${esc(i.name)}</td><td style="text-align:center;">x${i.qty}</td><td style="text-align:right;">₹${i.price*i.qty}</td></tr>`).join('')}
-        ${isDel&&res.deliveryFee?`<tr style="color:#555;"><td colspan="2" style="padding:5px 0;">Delivery Fee</td><td style="text-align:right;">₹${res.deliveryFee}</td></tr>`:''}
-        </tbody>
-      </table>
-      <hr style="margin:10px 0;border:none;border-top:2px solid #000;">
-      <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:900;"><span>TOTAL</span><span>₹${res.total}</span></div>
-      <hr style="margin:10px 0;border:none;border-top:1px solid #eee;">
-      <div style="text-align:center;font-size:10px;color:#888;margin-top:16px;">Status: <strong>${esc(res.status)}</strong> • Printed: ${now}</div>
-      <div style="text-align:center;font-size:10px;color:#aaa;margin-top:4px;">Thank you for using SORTED!</div></div>`;
-  }else if(bk){
-    body=`<div style="font-family:sans-serif;padding:24px;max-width:420px;margin:auto;">
-      <div style="text-align:center;margin-bottom:20px;"><h1 style="font-size:22px;font-weight:900;margin:0;">SORTED</h1>
-      <p style="font-size:11px;color:#666;margin:4px 0 0;">Hyperlocal Commerce Platform</p>
-      <hr style="margin:12px 0;border:none;border-top:2px solid #eee;"><h2 style="font-size:14px;font-weight:800;margin:0;">BOOKING INVOICE</h2></div>
-      <table style="width:100%;font-size:12px;border-collapse:collapse;">
-        ${bk.code?`<tr><td style="color:#666;padding:4px 0;">Booking Code</td><td style="font-weight:800;text-align:right;">${esc(bk.code)}</td></tr>`:''}
-        <tr><td style="color:#666;padding:4px 0;">Date</td><td style="text-align:right;">${new Date(bk.timestamp).toLocaleString()}</td></tr>
-        <tr><td style="color:#666;padding:4px 0;">Business</td><td style="font-weight:700;text-align:right;">${esc(bk.bizName)}</td></tr>
-        <tr><td style="color:#666;padding:4px 0;">Service</td><td style="font-weight:700;text-align:right;">${esc(bk.svcName)}</td></tr>
-        <tr><td style="color:#666;padding:4px 0;">Customer</td><td style="text-align:right;">${esc(bk.customerName)}</td></tr>
-        <tr><td style="color:#666;padding:4px 0;">Phone</td><td style="text-align:right;">${esc(bk.customerPhone||'—')}</td></tr>
-        <tr><td style="color:#666;padding:4px 0;">Duration</td><td style="text-align:right;">${esc(bk.duration||'—')}</td></tr>
-        <tr><td style="color:#666;padding:4px 0;">Appointment</td><td style="font-weight:700;text-align:right;">${esc(bk.date)} at ${esc(bk.time)}</td></tr>
-      </table>
-      <hr style="margin:10px 0;border:none;border-top:2px solid #000;">
-      <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:900;"><span>SERVICE FEE</span><span>₹${bk.price}</span></div>
-      <hr style="margin:10px 0;border:none;border-top:1px solid #eee;">
-      <div style="text-align:center;font-size:10px;color:#888;margin-top:16px;">Status: <strong>${esc(bk.status)}</strong> • Printed: ${now}</div>
-      <div style="text-align:center;font-size:10px;color:#aaa;margin-top:4px;">Thank you for using SORTED!</div></div>`;
-  }
-  w.document.write(`<!DOCTYPE html><html><head><title>SORTED Invoice</title></head><body>${body}<script>window.onload=()=>window.print();<\/script></body></html>`);
+  const body=billHtml(orderId,orderType);
+  if(!body)return;
+  const w=window.open('','_blank','width=380,height=700');
+  if(!w){toast('Allow pop-ups to print the bill','warning');return;}
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bill</title><style>
+    @page{margin:0;}body{margin:0;background:#fff;color:#000;font:12px/1.4 'Courier New',monospace;}
+    .bill{width:72mm;margin:0 auto;padding:3mm 0;overflow-wrap:anywhere;}
+    .c{text-align:center}.b{font-weight:700}.big{font-size:15px;font-weight:700}
+    hr{border:0;border-top:1px dashed #000;margin:5px 0}
+    .row{display:flex;justify-content:space-between;gap:8px}
+    table{width:100%;border-collapse:collapse}th,td{text-align:right;vertical-align:top;padding:1px 0 1px 4px}th:first-child,td:first-child{text-align:left;padding-left:0}th+th,td+td{white-space:nowrap}
+    button{display:block;margin:14px auto;padding:10px 24px;font-size:15px}@media print{button{display:none}}
+  </style></head><body>${body}<button onclick="window.print()">Print / Save PDF</button></body></html>`);
   w.document.close();
 }
 
@@ -2072,6 +2066,7 @@ function renderCart(){
   </div>`;
 }
 
+function toggleMyOrder(id){st.cOpen[id]=!st.cOpen[id];render();}
 function renderOrders(){
   const s=cSession();
   const myRes=latestFirst(db.reservations.filter(r=>r.customerEmail===s?.user.email));
@@ -2084,37 +2079,39 @@ function renderOrders(){
     ${!myRes.length?`<div class="empty-state" style="padding:24px;">No orders yet.</div>`:''}
     ${myRes.map(res=>{
       const isDel=res.fulfillment==='delivery';
-      return`<div class="order-card ${st.cHighlightOrder===res.id?'expanded':''}" data-order="${res.id}">
-        <div class="top"><div>
+      const open=!!st.cOpen[res.id];
+      return`<div class="order-card ${open?'expanded':''}" data-order="${res.id}">
+        <div class="top" style="cursor:pointer;" onclick="toggleMyOrder('${res.id}')"><div>
           <h4 style="font-size:12px;font-weight:800;color:var(--strong);margin:0;">${esc(res.bizName)} <span style="font-size:8px;font-weight:800;padding:2px 6px;border-radius:5px;background:${isDel?'rgba(59,130,246,0.15)':'var(--green-dim2)'};color:${isDel?'var(--blue)':'var(--accent)'};">${isDel?'Delivery':'Pickup'}</span></h4>
-          <span class="small-muted">${new Date(res.timestamp).toLocaleDateString()}</span></div>
+          <span class="small-muted">${new Date(res.timestamp).toLocaleDateString()} · ₹${res.total} · ${res.items.length} item${res.items.length>1?'s':''} ${open?'▲':'▼'}</span></div>
           <div style="display:flex;align-items:center;gap:6px;">
             <span class="pill ${pillClass(res.status)}">${esc(res.status)}</span>
-            <button onclick="printInvoice('${res.id}','reservation')" style="padding:5px;border-radius:8px;background:var(--chip);color:var(--soft);" title="Print Invoice">${I.print}</button>
+            <button onclick="event.stopPropagation();printInvoice('${res.id}','reservation')" style="padding:5px;border-radius:8px;background:var(--chip);color:var(--soft);" title="Print Invoice">${I.print}</button>
           </div>
         </div>
-        <div class="item-summary">
+        ${open?`<div class="item-summary">
           ${orderItemsBig(res.items)}
           ${isDel&&res.deliveryFee?`<div class="li"><span>Delivery</span><span>₹${res.deliveryFee}</span></div>`:''}
           <div class="li" style="border-top:1px solid var(--line);padding-top:6px;margin-top:4px;font-weight:800;color:var(--text);"><span>Total</span><span>₹${res.total}</span></div>
         </div>
-        <div class="code-box"><div><span style="font-size:9px;font-weight:700;color:${isDel?'var(--blue)':'var(--accent)'};display:block;text-transform:uppercase;">${isDel?'Show at doorstep':'Show to merchant'}</span><code>${esc(res.code)}</code></div></div>
+        <div class="code-box"><div><span style="font-size:9px;font-weight:700;color:${isDel?'var(--blue)':'var(--accent)'};display:block;text-transform:uppercase;">${isDel?'Show at doorstep':'Show to merchant'}</span><code>${esc(res.code)}</code></div></div>`:''}
         ${cancelButton('order',res)}
       </div>`;
     }).join('')}`:`
     ${!myBook.length?`<div class="empty-state" style="padding:24px;">No bookings yet.</div>`:''}
-    ${myBook.map(bk=>`<div class="order-card ${st.cHighlightOrder===bk.id?'expanded':''}" data-order="${bk.id}">
-      <div class="top"><div><h4 style="font-size:12px;font-weight:800;color:var(--strong);margin:0;">${esc(bk.bizName)}</h4><p style="font-size:11px;font-weight:700;color:var(--soft);margin:2px 0 0;">${esc(bk.svcName)}</p></div>
+    ${myBook.map(bk=>`<div class="order-card ${st.cOpen[bk.id]?'expanded':''}" data-order="${bk.id}">
+      <div class="top" style="cursor:pointer;" onclick="toggleMyOrder('${bk.id}')"><div><h4 style="font-size:12px;font-weight:800;color:var(--strong);margin:0;">${esc(bk.bizName)}</h4><p style="font-size:11px;font-weight:700;color:var(--soft);margin:2px 0 0;">${esc(bk.svcName)}</p><span class="small-muted">${esc(bk.date)} ${esc(bk.time)} · ₹${bk.price} ${st.cOpen[bk.id]?'▲':'▼'}</span></div>
         <div style="display:flex;align-items:center;gap:6px;">
           <span class="pill ${pillClass(bk.status)}">${esc(bk.status)}</span>
-          <button onclick="printInvoice('${bk.id}','booking')" style="padding:5px;border-radius:8px;background:var(--chip);color:var(--soft);" title="Print Invoice">${I.print}</button>
+          <button onclick="event.stopPropagation();printInvoice('${bk.id}','booking')" style="padding:5px;border-radius:8px;background:var(--chip);color:var(--soft);" title="Print Invoice">${I.print}</button>
         </div>
       </div>
-      <div class="item-summary">
+      ${st.cOpen[bk.id]?`<div class="item-summary">
         <div class="li"><span>${I.calendar} Date</span><strong style="color:var(--text);">${esc(bk.date)}</strong></div>
         <div class="li"><span>${I.clock} Time</span><strong style="color:var(--text);">${esc(bk.time)}</strong></div>
+        ${bk.address?`<div class="li"><span>${I.pin} Address</span><strong style="color:var(--text);text-align:right;">${esc(bk.address)}</strong></div>`:''}
       </div>
-      <div class="code-box"><div><span style="font-size:9px;font-weight:700;color:var(--blue);display:block;text-transform:uppercase;">Show to provider</span><code>${esc(bk.code)}</code></div></div>
+      <div class="code-box"><div><span style="font-size:9px;font-weight:700;color:var(--blue);display:block;text-transform:uppercase;">Show to provider</span><code>${esc(bk.code)}</code></div></div>`:''}
       ${cancelButton('booking',bk)}
     </div>`).join('')}`}
   </div>`;
@@ -2338,6 +2335,7 @@ function renderVerifyBook(bk){
     </div>
     <div style="font-size:11px;color:var(--soft);margin-bottom:8px;font-weight:600;">${I.person} ${esc(bk.customerName)} ${bk.customerPhone?`• ${esc(bk.customerPhone)}`:''}</div>
     <div style="font-size:11px;color:var(--soft);font-weight:600;">${I.calendar} ${esc(bk.date)} ${I.clock} ${esc(bk.time)}</div>
+    ${bk.address?`<div style="font-size:11px;color:var(--soft);font-weight:600;margin-top:6px;">${I.pin} ${esc(bk.address)}</div>`:''}
     <div style="display:flex;justify-content:space-between;border-top:1px solid var(--border);padding-top:8px;margin-top:8px;font-weight:800;color:var(--text);"><span>Service Fee</span><span>₹${bk.price}</span></div>
     ${bk.status==='Cancelled'?`<div class="small-muted" style="margin-top:10px;">This booking was cancelled.</div>`:bk.status==='Requested'?`<button class="btn-green" style="width:100%;margin-top:10px;" onclick="updateBookStatus('${bk.id}','Scheduled')">Accept Booking</button>`:bk.status!=='Completed'?`<button class="btn-green" style="width:100%;margin-top:10px;" onclick="updateBookStatus('${bk.id}','Completed',st.oVerifyResult.code)">Mark Completed</button>`:
     `<div style="text-align:center;font-weight:800;color:var(--accent);background:var(--green-dim2);border-radius:8px;padding:8px;margin-top:10px;font-size:11px;">✓ Completed</div>`}
@@ -2417,6 +2415,7 @@ function renderOwnerOrderCard(res){
         <div style="font-size:9px;font-weight:800;color:var(--accent);text-transform:uppercase;margin-bottom:4px;">Self Pickup</div>
         <p style="font-size:11px;font-weight:600;color:var(--soft);margin:0;">Ask the customer for their 4-digit code at the counter.</p>
       </div>`:''}
+      ${res.status!=='Cancelled'?`<button class="btn-ghost" style="width:100%;margin-bottom:10px;padding:11px;" onclick="event.stopPropagation();printInvoice('${res.id}','reservation')">${I.print} Print Bill</button>`:''}
       <div onclick="event.stopPropagation()">
         ${res.status==='Pending'?`<div class="flex-gap">
           <button class="btn-green grow" onclick="updateResStatus('${res.id}','Preparing')">Accept</button>
@@ -2504,8 +2503,10 @@ function renderOwnerBookCard(bk){
         <div class="order-detail-row"><span style="color:var(--muted);">✉ Email</span><strong style="color:var(--text);word-break:break-all;">${esc(bk.customerEmail)}</strong></div>
         <div class="order-detail-row"><span style="color:var(--muted);">${I.calendar} Date</span><strong style="color:var(--text);">${esc(bk.date)}</strong></div>
         <div class="order-detail-row"><span style="color:var(--muted);">${I.clock} Time</span><strong style="color:var(--text);">${esc(bk.time)}</strong></div>
+        ${bk.address?`<div class="order-detail-row"><span style="color:var(--muted);">${I.pin} Address</span><strong style="color:var(--text);text-align:right;">${esc(bk.address)}</strong></div>`:''}
         <div class="order-detail-row" style="font-weight:800;"><span style="color:var(--text);">Fee</span><span style="color:var(--strong);">₹${bk.price}</span></div>
       </div>
+      ${bk.status!=='Cancelled'?`<button class="btn-ghost" style="width:100%;margin-bottom:10px;padding:11px;" onclick="event.stopPropagation();printInvoice('${bk.id}','booking')">${I.print} Print Bill</button>`:''}
       <div onclick="event.stopPropagation()">
         ${bk.status==='Requested'?`<div class="flex-gap">
           <button class="btn-green grow" onclick="updateBookStatus('${bk.id}','Scheduled')">Accept</button>
@@ -2660,6 +2661,7 @@ function renderModals(){
               ${SLOTS.map(t=>`<button onclick="st.cBookingDraft.time='${t}';render()" style="padding:8px 4px;border-radius:10px;font-size:10px;font-weight:700;text-align:center;border:1px solid ${d.time===t?HULU:'var(--chip)'};background:${d.time===t?HULU:'var(--card)'};color:${d.time===t?'#000':'var(--soft)'};">${t}</button>`).join('')}
             </div>
           </div>
+          <div class="field"><label class="flbl">Address where the service is needed *</label><textarea class="form-input" data-f="bk-address" rows="2" placeholder="House, street, landmark" oninput="st.cBookingDraft.address=this.value">${esc(d.address)}</textarea></div>
           <button class="btn-green" style="width:100%;" onclick="confirmBooking()">Request Appointment — ₹${svc.price}</button>
         </div>
       </div>`;
