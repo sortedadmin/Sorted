@@ -288,7 +288,7 @@ const toItem=r=>{
   if(r.emoji)it.emoji=r.emoji;
   return it;
 };
-const common=r=>({id:r.id,bizId:r.business_id,bizName:r.business_name,customerName:r.customer_name,customerEmail:r.customer_email,customerPhone:r.customer_phone,status:r.status,timestamp:Date.parse(r.created_at)});
+const common=r=>({id:r.id,bizId:r.business_id,bizName:r.business_name,customerName:r.customer_name,customerEmail:r.customer_email,customerPhone:r.customer_phone,status:r.status,customerId:r.customer_id,timestamp:Date.parse(r.created_at)});
 
 async function load(){
   const u=await currentUser();
@@ -306,7 +306,7 @@ async function load(){
   const reviewMap={};
   reviews.forEach(r=>(reviewMap[r.item_id||r.business_id]??=[]).push({id:r.id,customerName:r.customer_name,rating:r.rating,comment:r.comment}));
   return {
-    businesses:biz.map(b=>({id:b.id,ownerEmail:u&&b.owner_id===u.id?u.email:'',name:b.name,description:b.description,type:b.type,category:b.category,rating:Number(b.rating),reviewsCount:b.reviews_count,distance:b.distance,status:b.status,state:b.state,district:b.district,locality:b.locality,address:b.address,contact:b.contact,hours:b.hours,premium:b.premium,deliveryEnabled:b.delivery_enabled,deliveryFee:Number(b.delivery_fee),coverImage:b.cover_image,coverEmoji:b.cover_emoji,items:items.filter(i=>i.business_id===b.id).map(toItem)})),
+    businesses:biz.map(b=>({id:b.id,ownerEmail:u&&b.owner_id===u.id?u.email:'',name:b.name,description:b.description,type:b.type,category:b.category,rating:Number(b.rating),reviewsCount:b.reviews_count,distance:b.distance,status:b.status,state:b.state,district:b.district,locality:b.locality,address:b.address,contact:b.contact,hours:b.hours,premium:b.premium,deliveryEnabled:b.delivery_enabled,deliveryFee:Number(b.delivery_fee),coverImage:b.cover_image,coverEmoji:b.cover_emoji,ownerId:b.owner_id,approval:b.approval||'approved',reviewNote:b.review_note||'',items:items.filter(i=>i.business_id===b.id).map(toItem)})),
     reservations:orders.map(r=>({...common(r),code:codeOf[r.id]||'',items:r.items,subtotal:Number(r.subtotal),deliveryFee:Number(r.delivery_fee),total:Number(r.total),fulfillment:r.fulfillment,deliveryAddress:r.delivery_address})),
     bookings:bookings.map(r=>({...common(r),code:codeOf[r.id]||'',svcId:r.service_id,svcName:r.service_name,price:Number(r.price),duration:r.duration,date:r.date,time:r.time,address:r.address||''})),
     reviews:reviewMap,
@@ -346,6 +346,9 @@ window.api={
   getProfile:async(id)=>ok(await sb.from('profiles').select('*').eq('id',id).maybeSingle()),
   deleteBiz:async(id)=>changed(await sb.from('businesses').delete().eq('id',id).select('id')),
   deleteItem:async(id)=>changed(await sb.from('items').delete().eq('id',id).select('id')),
+  report:async(bizId,reason)=>ok(await sb.rpc('submit_report',{p_business:bizId,p_reason:reason})),
+  reportUser:async(userId,reason)=>ok(await sb.rpc('submit_user_report',{p_user:userId,p_reason:reason})),
+  setLocation:async(state,district)=>ok(await sb.rpc('set_my_location',{p_state:state,p_district:district})),
   addCategory:async(type,name)=>ok(await sb.from('categories').insert({type,name})),
   findByCode:async(code)=>ok(await sb.rpc('find_by_code',{p_code:code})),
   placeOrder:async(biz,cart,fulfillment,address)=>ok(await sb.rpc('place_order',{p_business:biz,p_cart:cart,p_fulfillment:fulfillment,p_address:address})),
@@ -496,6 +499,7 @@ function customerVisibleBusinesses(){
  const state=st.locationState||'Odisha';
  const locality=String(st.locationLocality||'').trim().toLowerCase();
  return db.businesses.filter(b=>{
+   if((b.approval||'approved')!=='approved')return false;
    const bd=String(b.district||'').trim().toLowerCase();
    const bl=String(b.locality||'').trim().toLowerCase();
    if((b.state||'Odisha')!==state)return false;
@@ -516,6 +520,7 @@ function applyCustomerLocation(){
  store('sorted.state',state);store('sorted.district',d);store('sorted.locality',l);st.locDraft=null;
  st.showLocationModal=false;st.cBizId=null;st.cItemDetail=null;st.cCategory=null;st.cType=null;
  toast('Location updated','info');render();
+ syncLocation();
 }
 const EMOJIS=[['📦','📦 General'],['🍎','🍎 Fruit/Grocery'],['🥛','🥛 Dairy'],['🎧','🎧 Gadget'],['🔌','🔌 Hardware'],['💊','💊 Pharmacy'],['✂️','✂️ Salon'],['💆','💆 Therapy'],['⚡','⚡ Electric'],['🛋️','🛋️ Furniture'],['👕','👕 Fashion'],['🔧','🔧 Repair']];
 let toastTimer=null;
@@ -612,9 +617,9 @@ function openLink(link){
   st.showNotifications=false;st.showLocationModal=false;
   if(st.view==='customer'){
     st.cBizId=null;st.cType=null;st.cCategory=null;st.cItemDetail=null;
-    st.cTab=link.tab||'orders';st.cHighlightOrder=link.orderId||null;if(link.orderId)st.cOpen[link.orderId]=true;
+    st.cTab=link.tab==='dashboard'?'home':link.tab||'orders';st.cHighlightOrder=link.orderId||null;if(link.orderId)st.cOpen[link.orderId]=true;
   }else if(st.view==='owner'){
-    st.oTab=link.tab||'orders';st.oShowVerify=false;
+    st.oTab=link.tab==='home'?'dashboard':link.tab||'orders';st.oShowVerify=false;
     st.oExpandedOrderId=link.orderId||null;
     if(link.bizId&&oSession())oSession().activeBizId=link.bizId;
   }
@@ -1041,6 +1046,9 @@ function friendlyCloudError(err){
   const c=(err&&err.code)||'',m=(err&&err.message)||'';
   if(m==='TOO_LATE')return'It is too late to cancel this now.';
   if(m.startsWith('INSUFFICIENT_STOCK:'))return`Not enough stock for "${m.slice(19)}".`;
+  if(m.includes('BLOCKED'))return'Your account has been blocked. Contact SORTED support.';
+  if(m.includes('SHOP_NOT_AVAILABLE'))return'This shop is not available right now.';
+  if(m.includes('TOO_MANY'))return'You have sent too many reports today. Try again tomorrow.';
   if(m.includes('SHOP_CLOSED'))return'This shop is closed right now.';
   if(m.includes('SLOT_TAKEN')||m.includes('bookings_one_slot'))return'That time slot is already booked. Pick another.';
   if(m.includes('NOT_PURCHASED'))return'You can review only after a completed order or booking.';
@@ -1052,6 +1060,28 @@ function friendlyCloudError(err){
   if(c==='23505')return'Already exists.';
   if(m.includes('fetch'))return'No connection. Reconnect and try again.';
   return"Couldn't save to the cloud. Try again.";
+}
+
+// Lets district announcements reach this person.
+function syncLocation(){
+  if(!sessions.customer||!window.api?.setLocation)return;
+  window.api.setLocation(st.locationState||'Odisha',st.locationDistrict||'Keonjhar').catch(e=>console.warn('Location:',e));
+}
+
+async function sendReport(kind,id){
+  const reason=(prompt(kind==='shop'?'Report this shop. What is wrong?':'Report this buyer. What is wrong?')||'').trim().slice(0,300);
+  if(!reason)return;
+  if(await cloud(async()=>{await (kind==='shop'?window.api.report(id,reason):window.api.reportUser(id,reason));}))toast('Report sent. Thank you.');
+}
+
+// Tells a seller why buyers cannot see their shop.
+function approvalBanner(b){
+  if((b.approval||'approved')==='approved')return'';
+  const [title,help]=b.approval==='rejected'?['❌ Not approved','Fix the problem and edit the shop to send it again.']
+    :b.approval==='suspended'?['⛔ Suspended','Buyers cannot see this shop. Contact SORTED support.']
+    :['⏳ Waiting for approval','Buyers will see this shop once it is approved.'];
+  return`<div class="panel" style="border-color:var(--amber);"><strong style="color:var(--text);display:block;">${title} · ${esc(b.name)}</strong>
+    ${b.reviewNote?`<span class="small-muted" style="display:block;">Reason: ${esc(b.reviewNote)}</span>`:''}<span class="small-muted">${help}</span></div>`;
 }
 
 function loginUser(user){
@@ -1071,6 +1101,7 @@ function loginUser(user){
   st.authForm={name:'',email:'',password:'',mobile:''};
   st.loginForm={email:'',password:''};
   syncPush();
+  syncLocation();
   toast(`Welcome${user.role==='owner'?' back':''}, ${user.name.split(' ')[0]}!`);
   render();
 }
@@ -1298,13 +1329,13 @@ function createBiz(){
     deliveryFee:parseFloat(nb.deliveryFee)||0,
     coverImage:nb.image||null,
     coverEmoji:nb.type==='products'?'🛍️':'🛠️',
-    items:[]
+    approval:'pending',items:[]
   };
   db.businesses.push(biz);
   s.activeBizId=id;
   st.oShowAddBiz=false;
   st.newBus={state:'Odisha',name:'',desc:'',type:'products',category:'Grocery',district:'',locality:'',address:'',phone:'',hours:'09:00 AM – 09:00 PM',image:null,delivery:false,deliveryFee:'40',newCategory:''};
-  toast('Business registered!');render();
+  toast('Sent for approval. We will tell you when it is live.');render();
   cloud(()=>window.api.saveBiz(biz,true));
 }
 
@@ -1837,6 +1868,7 @@ function renderBizProfile(){
         <button class="circle-btn" onclick="st.cBizId=null;st.cHighlight=null;render()">${I.back}</button>
         <div style="display:flex;gap:8px;align-items:center;">
           <button class="circle-btn" aria-label="Share business" title="Share business" onclick="shareBusiness('${b.id}')" style="font-size:16px;line-height:1;">↗</button>
+          ${s&&b.ownerId!==s.user.id?`<button class="circle-btn" aria-label="Report shop" title="Report shop" onclick="sendReport('shop','${b.id}')">⚑</button>`:''}
           ${s?`<button class="circle-btn" onclick="toggleFav('${b.id}')">${isFav(b.id)?I.heartF:I.heart}</button>`:''}
         </div>
       </div>
@@ -2205,7 +2237,8 @@ function renderOwnerDashboard(ob,myBiz,s){
       <div class="stat-card"><span class="lbl">Total Revenue</span><span class="val">₹${sum(myRes,myBook)}</span></div>
       <div class="stat-card"><span class="lbl">Total Orders</span><span class="val">${myRes.length+myBook.length}</span></div>
     </div>
-    ${myBiz.map(b=>{prefetchCover(b);return`<button class="btn-ghost" style="width:100%;margin-bottom:10px;padding:13px;font-size:12px;" onclick="shareBusiness('${b.id}')">↗ Share ${myBiz.length>1?esc(b.name):'my shop'}</button>`;}).join('')}
+    ${myBiz.map(approvalBanner).join('')}
+    ${myBiz.filter(b=>(b.approval||'approved')==='approved').map(b=>{prefetchCover(b);return`<button class="btn-ghost" style="width:100%;margin-bottom:10px;padding:13px;font-size:12px;" onclick="shareBusiness('${b.id}')">↗ Share ${myBiz.length>1?esc(b.name):'my shop'}</button>`;}).join('')}
     ${salesChart(myRes,myBook)}
     ${bestSellers(myRes,myBook)}
     <div class="panel" style="margin-bottom:0;">
@@ -2226,6 +2259,7 @@ function toggleShopOpen(id){
 
 function renderOwnerBusinesses(ob,myBiz,s){
   return`<div class="section">
+    ${ob?approvalBanner(ob):''}
     <div class="panel">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
         <span class="small-muted" style="text-transform:uppercase;font-weight:700;">Managing</span>
@@ -2416,6 +2450,7 @@ function renderOwnerOrderCard(res){
         <p style="font-size:11px;font-weight:600;color:var(--soft);margin:0;">Ask the customer for their 4-digit code at the counter.</p>
       </div>`:''}
       ${res.status!=='Cancelled'?`<button class="btn-ghost" style="width:100%;margin-bottom:10px;padding:11px;" onclick="event.stopPropagation();printInvoice('${res.id}','reservation')">${I.print} Print Bill</button>`:''}
+      <button style="width:100%;margin-bottom:10px;font-size:11px;font-weight:700;color:var(--muted);" onclick="event.stopPropagation();sendReport('buyer','${res.customerId}')">⚑ Report buyer</button>
       <div onclick="event.stopPropagation()">
         ${res.status==='Pending'?`<div class="flex-gap">
           <button class="btn-green grow" onclick="updateResStatus('${res.id}','Preparing')">Accept</button>
@@ -2507,6 +2542,7 @@ function renderOwnerBookCard(bk){
         <div class="order-detail-row" style="font-weight:800;"><span style="color:var(--text);">Fee</span><span style="color:var(--strong);">₹${bk.price}</span></div>
       </div>
       ${bk.status!=='Cancelled'?`<button class="btn-ghost" style="width:100%;margin-bottom:10px;padding:11px;" onclick="event.stopPropagation();printInvoice('${bk.id}','booking')">${I.print} Print Bill</button>`:''}
+      <button style="width:100%;margin-bottom:10px;font-size:11px;font-weight:700;color:var(--muted);" onclick="event.stopPropagation();sendReport('buyer','${bk.customerId}')">⚑ Report buyer</button>
       <div onclick="event.stopPropagation()">
         ${bk.status==='Requested'?`<div class="flex-gap">
           <button class="btn-green grow" onclick="updateBookStatus('${bk.id}','Scheduled')">Accept</button>
