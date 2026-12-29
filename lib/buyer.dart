@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'api.dart';
+import 'bill.dart';
 import 'state.dart';
 import 'ui.dart';
 
@@ -226,13 +227,16 @@ Future<void> book(BuildContext context, AppState app, Rec b, Rec item) async {
   const slots = ['09:00 AM', '10:30 AM', '11:30 AM', '01:00 PM', '03:30 PM', '05:00 PM'];
   var date = DateTime.now().add(const Duration(days: 1));
   var time = '10:30 AM';
+  // Start with the address used last time.
+  final previous = app.myBookings.where((k) => '${k['address'] ?? ''}'.isNotEmpty);
+  final address = TextEditingController(text: previous.isEmpty ? '' : '${previous.first['address']}');
   final go = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
     builder: (c) => StatefulBuilder(
       builder: (c, set) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(c).viewInsets.bottom + 16),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Heading('Book ${item['name']}'),
             OutlinedButton.icon(
@@ -247,8 +251,12 @@ Future<void> book(BuildContext context, AppState app, Rec b, Rec item) async {
             Wrap(spacing: 8, children: [
               for (final s in slots) ChoiceChip(label: Text(s), selected: s == time, onSelected: (_) => set(() => time = s)),
             ]),
-            const SizedBox(height: 14),
-            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Request Booking')),
+            const SizedBox(height: 12),
+            TextField(controller: address, maxLines: 2, maxLength: 300, decoration: const InputDecoration(labelText: 'Address where the service is needed *')),
+            FilledButton(
+              onPressed: () => address.text.trim().isEmpty ? toast('Enter the address where the service is needed', error: true) : Navigator.pop(c, true),
+              child: const Text('Request Booking'),
+            ),
           ]),
         ),
       ),
@@ -256,7 +264,7 @@ Future<void> book(BuildContext context, AppState app, Rec b, Rec item) async {
   );
   if (go != true) return;
   final ok = await app.run(
-      () async => app.api.rpc('create_booking', {'p_business': b['id'], 'p_service': item['id'], 'p_date': ymd(date), 'p_time': time}),
+      () async => app.api.rpc('create_booking', {'p_business': b['id'], 'p_service': item['id'], 'p_date': ymd(date), 'p_time': time, 'p_address': address.text.trim()}),
       'Booking requested! Your code is in Orders.');
   if (ok) {
     app.tab = 3;
@@ -662,26 +670,6 @@ class OrderItems extends StatelessWidget {
       });
 }
 
-Future<void> shareInvoice(AppState app, Rec r, bool booking) {
-  final b = app.biz('${r['business_id']}');
-  final lines = [
-    'SORTED — Invoice',
-    '${r['business_name']}',
-    if (b != null) '${b['address'] ?? ''} ${b['contact'] ?? ''}',
-    'Date: ${ymd(created(r))}',
-    'Customer: ${r['customer_name']} ${r['customer_phone'] ?? ''}',
-    '',
-    if (booking) '${r['service_name']} (${r['date']} ${r['time']}): ${money(r['price'])}',
-    if (!booking) ...[
-      for (final i in (r['items'] as List? ?? []).cast<Map<dynamic, dynamic>>()) '${i['name']} x${i['qty']}: ${money(num0(i['price']) * num0(i['qty']))}',
-      if (num0(r['delivery_fee']) > 0) 'Delivery: ${money(r['delivery_fee'])}',
-      'Total: ${money(r['total'])}',
-    ],
-    'Status: ${r['status']}',
-  ];
-  return SharePlus.instance.share(ShareParams(text: lines.join('\n')));
-}
-
 /// Cancel is offered for two minutes; the database enforces the same limit.
 class CancelButton extends StatefulWidget {
   const CancelButton(this.app, this.r, this.booking, {super.key});
@@ -774,32 +762,57 @@ class OrdersTab extends StatelessWidget {
         const Heading('My Orders'),
         OrderSwitch(app),
         if (sorted.isEmpty) Empty(services ? 'No bookings yet.' : 'No orders yet.'),
-        for (final r in sorted)
-          Panel(
-            key: ValueKey(r['id']),
-            highlighted: r['id'] == app.highlight,
-            child: Column(children: [
-              Row(children: [
-                Expanded(child: Text('${r['business_name']}', style: const TextStyle(fontWeight: FontWeight.w900))),
-                Pill('${r['status']}'),
-                IconButton(tooltip: 'Share invoice', onPressed: () => shareInvoice(app, r, services), icon: const Icon(Icons.receipt_outlined, size: 20)),
-              ]),
-              if (services) ...[
-                Line('Service', '${r['service_name']}'),
-                Line('Date', '${r['date']}'),
-                Line('Time', '${r['time']}'),
-                Line('Fee', money(r['price']), bold: true),
-              ] else ...[
-                Line(r['fulfillment'] == 'delivery' ? 'Delivery' : 'Pickup', ymd(created(r))),
-                OrderItems(r['items'] as List? ?? const []),
-                if (num0(r['delivery_fee']) > 0) Line('Delivery fee', money(r['delivery_fee'])),
-                Line('Total', money(r['total']), bold: true),
-              ],
-              if (app.codes[r['id']] != null)
-                CodeBox(services ? 'SHOW TO PROVIDER' : (r['fulfillment'] == 'delivery' ? 'SHOW AT DOORSTEP' : 'SHOW TO MERCHANT'), app.codes[r['id']]!),
-              CancelButton(app, r, services),
-            ]),
-          ),
+        for (final r in sorted) BuyerCard(app, r, services, key: ValueKey('${r['id']}-${r['id'] == app.highlight}')),
+      ]),
+    );
+  }
+}
+
+/// Closed, it shows the essentials. Tap for items, code and address.
+class BuyerCard extends StatefulWidget {
+  const BuyerCard(this.app, this.r, this.booking, {super.key});
+  final AppState app;
+  final Rec r;
+  final bool booking;
+  @override
+  State<BuyerCard> createState() => _BuyerCardState();
+}
+
+class _BuyerCardState extends State<BuyerCard> {
+  late bool open = widget.r['id'] == widget.app.highlight;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = widget.app, r = widget.r, booking = widget.booking;
+    final count = (r['items'] as List?)?.length ?? 0;
+    return Panel(
+      highlighted: r['id'] == app.highlight,
+      onTap: () => setState(() => open = !open),
+      child: Column(children: [
+        Row(children: [
+          Expanded(child: Text('${r['business_name']}', style: const TextStyle(fontWeight: FontWeight.w900))),
+          Pill('${r['status']}'),
+          Icon(open ? Icons.expand_less : Icons.expand_more),
+        ]),
+        if (booking)
+          Line('${r['service_name']}\n${r['date']} ${r['time']}', money(r['price']), bold: true)
+        else
+          Line('${ymd(created(r))} · $count item${count == 1 ? '' : 's'}', money(r['total']), bold: true),
+        if (open) ...[
+          const Divider(),
+          if (booking) ...[
+            if ('${r['address'] ?? ''}'.isNotEmpty) Line('Address', '${r['address']}'),
+          ] else ...[
+            Line('Type', r['fulfillment'] == 'delivery' ? 'Delivery' : 'Pickup'),
+            OrderItems(r['items'] as List? ?? const []),
+            if (num0(r['delivery_fee']) > 0) Line('Delivery fee', money(r['delivery_fee'])),
+          ],
+          if (app.codes[r['id']] != null)
+            CodeBox(booking ? 'SHOW TO PROVIDER' : (r['fulfillment'] == 'delivery' ? 'SHOW AT DOORSTEP' : 'SHOW TO MERCHANT'), app.codes[r['id']]!),
+          TextButton.icon(
+              onPressed: () => push(context, BillPage(app, r, booking)), icon: const Icon(Icons.receipt_long_outlined, size: 18), label: const Text('View Bill')),
+        ],
+        CancelButton(app, r, booking),
       ]),
     );
   }

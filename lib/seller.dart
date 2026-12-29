@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'api.dart';
+import 'bill.dart';
 import 'buyer.dart';
 import 'locations.dart';
 import 'state.dart';
@@ -742,6 +743,7 @@ class _SellerCardState extends State<SellerCard> {
           const Divider(),
           Line('Phone', '${r['customer_phone'] ?? '—'}'),
           Line('Email', '${r['customer_email'] ?? '—'}'),
+          if (booking && '${r['address'] ?? ''}'.isNotEmpty) Line('Address', '${r['address']}'),
           if (!booking) ...[
             const SizedBox(height: 8),
             OrderItems(r['items'] as List? ?? const []),
@@ -754,7 +756,14 @@ class _SellerCardState extends State<SellerCard> {
             ] else if (!delivery)
               const Text('Self pickup: ask for the 4-digit code at the counter.'),
           ],
-          TextButton.icon(onPressed: () => shareInvoice(app, r, booking), icon: const Icon(Icons.receipt_outlined, size: 18), label: const Text('Share invoice')),
+          if (status != 'Cancelled')
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(onPressed: () => push(context, BillPage(app, r, booking)), icon: const Icon(Icons.print_outlined, size: 18), label: const Text('Print Bill')),
+              ),
+            ),
         ],
         if (action != null) Padding(padding: const EdgeInsets.only(top: 10), child: action),
       ]),

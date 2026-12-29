@@ -159,12 +159,22 @@ void main() {
     await tap(t, find.text('Place Order'));
     expect(api.calls, contains('place_order'));
     await tap(t, tab('Orders'));
+    expect(find.text('View Bill'), findsNothing); // orders start closed
+    await tap(t, find.text('Corner Store'));
+    await tap(t, find.text('View Bill'));
+    expect(find.text('Thank you! Visit again'), findsOneWidget);
+    await tap(t, find.text('58 mm paper'));
+    await back(t);
     await tap(t, find.text('Services'));
     await tap(t, tab('Search'));
     await t.enterText(find.byType(TextField), 'fan');
     await t.pumpAndSettle();
     await tap(t, find.text('Fan repair'));
     await tap(t, find.text('Book This Service'));
+    await tap(t, find.text('Request Booking'));
+    expect(api.calls, isNot(contains('create_booking'))); // address is required
+    await t.enterText(find.widgetWithText(TextField, 'Address where the service is needed *'), 'Ward 7');
+    await t.pumpAndSettle();
     await tap(t, find.text('Request Booking'));
     expect(api.calls, contains('create_booking'));
     await tap(t, find.byTooltip('Notifications'));
@@ -223,6 +233,9 @@ void main() {
     await tap(t, find.text('Confirm Picked Up'));
     await t.enterText(find.byType(TextField), '1234');
     await tap(t, find.text('Confirm'));
+    await tap(t, find.text('Print Bill'));
+    expect(find.text('BILL'), findsOneWidget);
+    await back(t);
     await t.drag(find.byType(Scrollable).first, const Offset(0, 4000)); // back to the top
     await t.pumpAndSettle();
     await tap(t, find.textContaining('Services'));

@@ -1,7 +1,7 @@
 name: app
 description: SORTED - Everything Around You
 publish_to: none
-version: 2.2.0+12
+version: 2.3.0+13
 
 environment:
   sdk: ^3.5.0
@@ -9,6 +9,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  pdf: any
+  printing: any
   firebase_core: any
   firebase_messaging: any
   supabase_flutter: ^2.8.0
