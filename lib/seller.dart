@@ -142,7 +142,8 @@ class Dashboard extends StatelessWidget {
           const SizedBox(width: 12),
           Stat('Total Orders', '${app.shopOrders.length + app.shopBookings.length}'),
         ]),
-        for (final b in mine)
+        for (final b in mine) ApprovalBanner(b),
+        for (final b in mine.where((b) => approvalOf(b) == 'approved'))
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: OutlinedButton.icon(
@@ -238,6 +239,7 @@ class BusinessesTab extends StatelessWidget {
       else ...[
         bizPicker(app),
         const SizedBox(height: 12),
+        ApprovalBanner(b),
         Panel(
           padding: 0,
           onTap: () => changeCover(b),
@@ -365,7 +367,7 @@ class _BusinessFormState extends State<BusinessForm> {
         });
         app.activeBizId = id;
       }
-    }, widget.edit == null ? 'Business registered!' : 'Saved');
+    }, widget.edit == null ? 'Sent for approval. We will tell you when it is live.' : 'Saved');
     if (!mounted) return;
     setState(() => busy = false);
     if (ok) Navigator.pop(context);
@@ -764,6 +766,11 @@ class _SellerCardState extends State<SellerCard> {
                 child: OutlinedButton.icon(onPressed: () => push(context, BillPage(app, r, booking)), icon: const Icon(Icons.print_outlined, size: 18), label: const Text('Print Bill')),
               ),
             ),
+          TextButton.icon(
+            onPressed: () => report(context, app, 'Report this buyer', 'submit_user_report', {'p_user': r['customer_id']}),
+            icon: const Icon(Icons.flag_outlined, size: 18),
+            label: const Text('Report buyer'),
+          ),
         ],
         if (action != null) Padding(padding: const EdgeInsets.only(top: 10), child: action),
       ]),

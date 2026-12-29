@@ -310,6 +310,12 @@ class ShopPage extends StatelessWidget {
               icon: const Icon(Icons.share_outlined),
               onPressed: () => shareShop(b),
             ),
+            if (app.me != null && b['owner_id'] != app.me!['id'])
+              IconButton(
+                tooltip: 'Report',
+                icon: const Icon(Icons.flag_outlined),
+                onPressed: () => report(context, app, 'Report this shop', 'submit_report', {'p_business': bizId}),
+              ),
             if (app.me != null)
               IconButton(
                 tooltip: 'Save',

@@ -202,6 +202,23 @@ void main() {
     await finish(t);
   });
 
+  testWidgets('reports and approval states', (t) async {
+    await boot(t);
+    await app.login('asha@example.com', 'secret1');
+    await t.pumpAndSettle();
+    expect(api.calls, contains('set_my_location'));
+    await tap(t, find.text('PRODUCTS'));
+    await tap(t, find.text('Grocery'));
+    await tap(t, find.text('A fairly long business name for products'));
+    await tap(t, find.byTooltip('Report'));
+    await t.enterText(find.byType(TextField), 'Wrong prices');
+    await tap(t, find.text('Send'));
+    expect(api.calls, contains('submit_report'));
+    app.businesses.first['approval'] = 'pending';
+    expect(app.nearby.length, 1);
+    await finish(t);
+  });
+
   testWidgets('guest can browse', (t) async {
     await boot(t);
     await tap(t, find.text('Continue as Guest'));

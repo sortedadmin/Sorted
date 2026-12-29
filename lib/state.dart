@@ -35,6 +35,9 @@ String clock(DateTime d) =>
     '${d.hour % 12 == 0 ? 12 : d.hour % 12}:${d.minute.toString().padLeft(2, '0')} ${d.hour < 12 ? 'AM' : 'PM'}';
 String newId() => List.generate(10, (_) => 'abcdefghijklmnopqrstuvwxyz0123456789'[Random.secure().nextInt(36)]).join();
 
+/// Shops saved before approvals existed count as approved.
+String approvalOf(Rec b) => '${b['approval'] ?? 'approved'}';
+
 String friendlyError(Object e) {
   final m = e.toString();
   String code = '';
@@ -42,6 +45,9 @@ String friendlyError(Object e) {
     code = '${(e as dynamic).code ?? ''}';
   } catch (_) {}
   bool has(String s) => m.contains(s) || code.contains(s);
+  if (has('BLOCKED')) return 'Your account has been blocked. Contact SORTED support.';
+  if (has('SHOP_NOT_AVAILABLE')) return 'This shop is not available right now.';
+  if (has('TOO_MANY')) return 'You have sent too many reports today. Try again tomorrow.';
   if (has('TOO_LATE')) return 'It is too late to cancel this now.';
   if (has('INSUFFICIENT_STOCK')) return 'Not enough stock for one of the items.';
   if (has('SHOP_CLOSED')) return 'This shop is closed right now.';
@@ -152,6 +158,7 @@ class AppState extends ChangeNotifier {
       guest = false;
       tab = 0;
       _loadLocal();
+      tellLocation();
       await refresh();
       _home();
       notifyListeners();
@@ -306,7 +313,18 @@ class AppState extends ChangeNotifier {
     prefs.setString('state', region);
     prefs.setString('district', district);
     prefs.setString('locality', locality);
+    tellLocation();
     notifyListeners();
+  }
+
+  /// Lets district announcements reach this person. Never blocks the app.
+  Future<void> tellLocation() async {
+    if (me == null) return;
+    try {
+      await api.rpc('set_my_location', {'p_state': region, 'p_district': district});
+    } catch (e) {
+      debugPrint('location: $e');
+    }
   }
 
   // ── queries ──
@@ -320,6 +338,7 @@ class AppState extends ChangeNotifier {
   List<Rec> get nearby {
     final d = district.toLowerCase(), l = locality.toLowerCase();
     return businesses.where((b) {
+      if (approvalOf(b) != 'approved') return false;
       if ('${b['state'] ?? 'Odisha'}' != region) return false;
       if ('${b['district'] ?? ''}'.trim().toLowerCase() != d) return false;
       return l.isEmpty || '${b['locality'] ?? ''}'.toLowerCase().contains(l);
@@ -374,11 +393,24 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> openNotification(Rec n) async {
-    final link = n['link'] is Map ? n['link'] as Map : const {};
-    final id = link['orderId']?.toString();
-    highlight = id;
-    showServices = bookings.any((b) => b['id'] == id);
-    tab = isOwner ? 3 : 3;
+    var link = n['link'] is Map ? n['link'] as Map : const {};
+    var id = link['orderId']?.toString() ?? '';
+    // A tapped push alert only carries ids, so look up where it points.
+    if (id.isEmpty) {
+      for (final x in notifications) {
+        if ('${x['id']}' == '${n['id']}' && x['link'] is Map) link = x['link'] as Map;
+      }
+      id = link['orderId']?.toString() ?? '';
+    }
+    if (id.isNotEmpty) {
+      highlight = id;
+      showServices = bookings.any((b) => b['id'] == id);
+      tab = 3;
+    } else {
+      if (link['bizId'] != null) activeBizId = '${link['bizId']}';
+      highlight = null;
+      tab = 0;
+    }
     _home();
     notifyListeners();
     await run(() => api.update('notifications', '${n['id']}', {'read': true}));

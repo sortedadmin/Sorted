@@ -424,3 +424,47 @@ class AccountSection extends StatelessWidget {
     ]);
   }
 }
+
+/// Asks why, then sends a report to the SORTED team.
+Future<void> report(BuildContext context, AppState app, String title, String rpc, Rec params) async {
+  final text = TextEditingController();
+  final reason = await showDialog<String>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: Text(title),
+      content: TextField(controller: text, maxLines: 3, maxLength: 300, decoration: const InputDecoration(labelText: 'What is wrong?')),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(c, text.text.trim()), child: const Text('Send')),
+      ],
+    ),
+  );
+  if (reason == null) return;
+  if (reason.isEmpty) return toast('Please say what is wrong.', error: true);
+  await app.run(() async => app.api.rpc(rpc, {...params, 'p_reason': reason}), 'Report sent. Thank you.');
+}
+
+/// Tells a seller why buyers cannot see their shop.
+class ApprovalBanner extends StatelessWidget {
+  const ApprovalBanner(this.b, {super.key});
+  final Rec b;
+  @override
+  Widget build(BuildContext context) {
+    final state = approvalOf(b);
+    if (state == 'approved') return const SizedBox.shrink();
+    final note = '${b['review_note'] ?? ''}';
+    final (title, help) = switch (state) {
+      'rejected' => ('❌ Not approved', 'Fix the problem and edit the shop to send it again.'),
+      'suspended' => ('⛔ Suspended', 'Buyers cannot see this shop. Contact SORTED support.'),
+      _ => ('⏳ Waiting for approval', 'Buyers will see this shop once it is approved.'),
+    };
+    return Panel(
+      highlighted: true,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('$title · ${b['name']}', style: const TextStyle(fontWeight: FontWeight.w900)),
+        if (note.isNotEmpty) Text('Reason: $note'),
+        Text(help, style: TextStyle(color: muted(context), fontSize: 12)),
+      ]),
+    );
+  }
+}
