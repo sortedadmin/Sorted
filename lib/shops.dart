@@ -207,7 +207,7 @@ class _ShopDetailState extends State<ShopDetail> {
               Card(
                 child: ListTile(
                   leading: (i['photos'] as List?)?.isNotEmpty == true
-                      ? Image.network('${(i['photos'] as List).first}', width: 48, height: 48, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.image))
+                      ? Image.network('${(i['photos'] as List).first}', cacheWidth: 150, width: 48, height: 48, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.image))
                       : Text('${i['emoji'] ?? '📦'}', style: const TextStyle(fontSize: 26)),
                   title: Text('${i['name']}'),
                   subtitle: Text(money(i['price'])),

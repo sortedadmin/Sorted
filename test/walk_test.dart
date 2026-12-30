@@ -138,6 +138,26 @@ void main() {
     await t.pump(const Duration(minutes: 1));
   });
 
+  testWidgets('tabs are kept and only Orders reloads each time', (t) async {
+    await boot(t);
+    await app.login('admin@example.com', 'secret1');
+    await t.pumpAndSettle();
+    int loads() => api.calls.where((c) => c == 'admin_overview').length;
+    final start = loads();
+    await tap(t, tab('Shops'));
+    await t.enterText(find.byType(TextField), 'fairly');
+    await tap(t, tab('Home'));
+    await tap(t, tab('Shops'));
+    expect(find.widgetWithText(TextField, 'fairly'), findsOneWidget);
+    expect(loads(), start);
+    await tap(t, tab('Orders'));
+    await tap(t, tab('Home'));
+    await tap(t, tab('Orders'));
+    expect(loads(), start + 2);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(minutes: 1));
+  });
+
   testWidgets('admin walks every screen', (t) async {
     await boot(t);
     await app.login('admin@example.com', 'secret1');

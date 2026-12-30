@@ -107,7 +107,7 @@ class Cover extends StatelessWidget {
       onTap: () => showDialog<void>(context: context, builder: (c) => Dialog(child: InteractiveViewer(child: Image.network('$url')))),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(12),
-        child: Image.network('$url', height: 180, width: double.infinity, fit: BoxFit.contain, errorBuilder: (_, __, ___) => none),
+        child: Image.network('$url', cacheHeight: (180 * MediaQuery.devicePixelRatioOf(context)).round(), height: 180, width: double.infinity, fit: BoxFit.contain, errorBuilder: (_, __, ___) => none),
       ),
     );
   }

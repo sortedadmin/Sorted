@@ -81,13 +81,31 @@ class NotificationsPage extends StatelessWidget {
       });
 }
 
-class Shell extends StatelessWidget {
+class Shell extends StatefulWidget {
   const Shell(this.app, {super.key});
   final AdminState app;
+  @override
+  State<Shell> createState() => _ShellState();
+}
+
+class _ShellState extends State<Shell> {
+  // Tabs are built on first visit and then kept, so going back is instant.
+  final visited = <int>{};
+
+  AdminState get app => widget.app;
+
+  Widget page(int i) => switch (i) {
+        0 => HomeTab(app, app.show),
+        1 => ApprovalsTab(app),
+        2 => ShopsTab(app),
+        3 => OrdersTab(app),
+        _ => MoreTab(app),
+      };
 
   @override
   Widget build(BuildContext context) => Live(app, (context) {
         final tab = app.tab;
+        visited.add(tab);
         final waiting = app.pending.length;
         return PopScope(
           canPop: tab == 0,
@@ -102,13 +120,9 @@ class Shell extends StatelessWidget {
                 icon: Badge(isLabelVisible: app.unread > 0, label: Text('${app.unread}'), child: const Icon(Icons.notifications_none)),
               ),
             ]),
-            body: switch (tab) {
-              0 => HomeTab(app, app.show),
-              1 => ApprovalsTab(app),
-              2 => ShopsTab(app),
-              3 => OrdersTab(app),
-              _ => MoreTab(app),
-            },
+            body: IndexedStack(index: tab, children: [
+              for (var i = 0; i < 5; i++) visited.contains(i) ? page(i) : const SizedBox.shrink(),
+            ]),
             bottomNavigationBar: NavigationBar(
               selectedIndex: tab,
               onDestinationSelected: app.show,

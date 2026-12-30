@@ -57,11 +57,15 @@ class AdminState extends ChangeNotifier {
   /// Shops whose approval change is on its way to the server.
   final working = <String>{};
 
-  /// Shows a tab at once with what is already loaded, then updates it.
+  DateTime? _loadedAt;
+
+  /// Shows a tab at once with what is already loaded. It reloads only for
+  /// Orders (nothing tells the admin about new ones) or when the data is old.
   void show(int i) {
     tab = i;
     notifyListeners();
-    refresh();
+    final old = _loadedAt == null || DateTime.now().difference(_loadedAt!) > const Duration(seconds: 30);
+    if (i == 3 || old) refresh();
   }
 
   Future<void> start() async {
@@ -112,6 +116,7 @@ class AdminState extends ChangeNotifier {
     } catch (_) {}
     signedIn = false;
     tab = 0;
+    _loadedAt = null;
     overview = {};
     shops = users = orders = reviews = reports = sales = notifications = [];
     navigator.currentState?.popUntil((r) => r.isFirst);
@@ -148,6 +153,7 @@ class AdminState extends ChangeNotifier {
       categories = _list(r[7]);
       notifications = _list(r[8]);
       loadFailed = false;
+      _loadedAt = DateTime.now();
     } catch (e) {
       loadFailed = true;
       debugPrint('load failed: $e');
