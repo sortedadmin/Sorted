@@ -51,8 +51,7 @@ void openTarget(BuildContext context, AdminState app, String target) {
   if (target == 'reports') {
     push(context, ReportsPage(app));
   } else {
-    app.tab = 1;
-    app.refresh();
+    app.show(1);
   }
 }
 
@@ -86,11 +85,6 @@ class Shell extends StatelessWidget {
   const Shell(this.app, {super.key});
   final AdminState app;
 
-  void go(int i) {
-    app.tab = i;
-    app.refresh();
-  }
-
   @override
   Widget build(BuildContext context) => Live(app, (context) {
         final tab = app.tab;
@@ -98,7 +92,7 @@ class Shell extends StatelessWidget {
         return PopScope(
           canPop: tab == 0,
           onPopInvokedWithResult: (popped, _) {
-            if (!popped) go(0);
+            if (!popped) app.show(0);
           },
           child: Scaffold(
             appBar: AppBar(title: Text(const ['SORTED Admin', 'Approvals', 'Shops', 'Orders', 'More'][tab]), actions: [
@@ -109,7 +103,7 @@ class Shell extends StatelessWidget {
               ),
             ]),
             body: switch (tab) {
-              0 => HomeTab(app, go),
+              0 => HomeTab(app, app.show),
               1 => ApprovalsTab(app),
               2 => ShopsTab(app),
               3 => OrdersTab(app),
@@ -117,7 +111,7 @@ class Shell extends StatelessWidget {
             },
             bottomNavigationBar: NavigationBar(
               selectedIndex: tab,
-              onDestinationSelected: go,
+              onDestinationSelected: app.show,
               destinations: [
                 const NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Home'),
                 NavigationDestination(icon: Badge(isLabelVisible: waiting > 0, label: Text('$waiting'), child: const Icon(Icons.fact_check_outlined)), label: 'Approvals'),

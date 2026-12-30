@@ -139,3 +139,10 @@ Future<String?> ask(BuildContext context, String title, String label) async {
   );
   return (v == null || v.isEmpty) ? null : v;
 }
+
+class Saving extends StatelessWidget {
+  const Saving({super.key});
+  @override
+  Widget build(BuildContext context) =>
+      const SizedBox(height: 48, child: Center(child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 3))));
+}

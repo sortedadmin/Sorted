@@ -52,6 +52,17 @@ class AdminState extends ChangeNotifier {
   Future<void> Function()? beforeLogout;
 
   Timer? _debounce;
+  int _latest = 0;
+
+  /// Shops whose approval change is on its way to the server.
+  final working = <String>{};
+
+  /// Shows a tab at once with what is already loaded, then updates it.
+  void show(int i) {
+    tab = i;
+    notifyListeners();
+    refresh();
+  }
 
   Future<void> start() async {
     try {
@@ -112,6 +123,7 @@ class AdminState extends ChangeNotifier {
 
   Future<void> refresh() async {
     if (!signedIn) return;
+    final ticket = ++_latest;
     try {
       final r = await Future.wait<dynamic>([
         api.rpc('admin_overview'),
@@ -124,7 +136,8 @@ class AdminState extends ChangeNotifier {
         api.categories(),
         api.notifications(),
       ]);
-      if (!signedIn) return;
+      // A newer reload has started, so these results may be out of date.
+      if (!signedIn || ticket != _latest) return;
       overview = Map<String, dynamic>.from(r[0] as Map? ?? {});
       shops = _list(r[1]);
       users = _list(r[2]);
@@ -142,18 +155,36 @@ class AdminState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Runs a change, reports problems, then reloads.
+  /// Runs a change and reports problems. Reloading happens in the background.
   Future<bool> run(Future<void> Function() action, [String? done]) async {
     try {
       await action();
       if (done != null) toast(done);
-      await refresh();
+      refresh();
       return true;
     } catch (e) {
       toast(friendlyError(e), error: true);
-      await refresh();
+      refresh();
       return false;
     }
+  }
+
+  Future<void> setApproval(Rec s, String approval, String done, [String? note]) async {
+    final id = '${s['id']}';
+    if (!working.add(id)) return; // already being changed
+    notifyListeners();
+    try {
+      await api.rpc('admin_set_shop', {'p_id': id, 'p_approval': approval, 'p_note': note});
+      // Show the result now instead of waiting for everything to reload.
+      _latest++;
+      shops = [for (final x in shops) x['id'] == id ? {...x, 'approval': approval, 'review_note': note} : x];
+      toast(done);
+    } catch (e) {
+      toast(friendlyError(e), error: true);
+    }
+    working.remove(id);
+    notifyListeners();
+    refresh();
   }
 
   List<Rec> get pending => shops.where((s) => s['approval'] == 'pending').toList();

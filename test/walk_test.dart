@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:app/api.dart';
 import 'package:app/main.dart';
 import 'package:app/state.dart';
@@ -6,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 class FakeApi implements Api {
   String? uid;
+  Completer<void>? hold; // keeps the server from answering
   final calls = <String>[];
   final now = DateTime.now().toIso8601String();
 
@@ -27,6 +30,7 @@ class FakeApi implements Api {
   @override
   Future<dynamic> rpc(String name, [Rec params = const {}]) async {
     calls.add(name);
+    if (hold != null) await hold!.future;
     return switch (name) {
       'admin_overview' => {'orders_today': 2, 'bookings_today': 1, 'sales_today': 940, 'buyers': 3, 'sellers': 2, 'shops': 1, 'pending': 1, 'reports': 2},
       'admin_shops' => [shop('b1', 'pending'), shop('b2', 'approved')],
@@ -110,6 +114,26 @@ void main() {
     await tap(t, find.text('Log In'));
     expect(app.signedIn, isFalse);
     expect(api.uid, isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(minutes: 1));
+  });
+
+  testWidgets('tabs and approvals respond before the server does', (t) async {
+    await boot(t);
+    await app.login('admin@example.com', 'secret1');
+    await t.pumpAndSettle();
+    api.hold = Completer<void>();
+    await t.tap(tab('Approvals'));
+    await t.pump();
+    expect(find.text('Approve'), findsOneWidget); // shown while the reload is still waiting
+    await t.tap(find.text('Approve'));
+    await t.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    final old = api.hold!;
+    api.hold = null;
+    old.complete();
+    await t.pumpAndSettle();
+    expect(api.calls, contains('admin_set_shop'));
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(minutes: 1));
   });

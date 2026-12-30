@@ -5,12 +5,9 @@ import 'locations.dart';
 import 'state.dart';
 import 'ui.dart';
 
-Future<void> setShop(AdminState app, Rec s, String approval, String done, [String? note]) => app.run(
-    () async => app.api.rpc('admin_set_shop', {'p_id': s['id'], 'p_approval': approval, 'p_note': note}), done);
-
 Future<void> reject(BuildContext context, AdminState app, Rec s) async {
   final why = await ask(context, 'Reject ${s['name']}', 'Reason (the seller sees this)');
-  if (why != null) await setShop(app, s, 'rejected', 'Shop rejected', why);
+  if (why != null) await app.setApproval(s, 'rejected', 'Shop rejected', why);
 }
 
 List<Widget> shopDetails(Rec s) => [
@@ -38,14 +35,15 @@ class ApprovalsTab extends StatelessWidget {
         if (list.isEmpty) const Empty('No shops are waiting.'),
         for (final s in list)
           Panel(
+            key: ValueKey(s['id']),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Cover(s['cover_image']),
               const SizedBox(height: 8),
               Text('${s['name']}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
               ...shopDetails(s),
               const SizedBox(height: 10),
-              Row(children: [
-                Expanded(child: FilledButton(onPressed: () => setShop(app, s, 'approved', 'Shop approved'), child: const Text('Approve'))),
+              if (app.working.contains(s['id'])) const Saving() else Row(children: [
+                Expanded(child: FilledButton(onPressed: () => app.setApproval(s, 'approved', 'Shop approved'), child: const Text('Approve'))),
                 const SizedBox(width: 10),
                 Expanded(child: OutlinedButton(onPressed: () => reject(context, app, s), child: const Text('Reject', style: TextStyle(color: rose)))),
               ]),
@@ -180,17 +178,18 @@ class _ShopDetailState extends State<ShopDetail> {
                 value: s['premium'] == true,
                 onChanged: (on) => app.run(() async => app.api.rpc('admin_feature', {'p_id': s['id'], 'p_on': on}), on ? 'Shop featured' : 'Removed from featured'),
               ),
-            if (approval != 'approved')
+            if (app.working.contains(s['id'])) const Saving(),
+            if (approval != 'approved' && !app.working.contains(s['id']))
               FilledButton(
-                onPressed: () => setShop(app, s, 'approved', approval == 'suspended' ? 'Shop restored' : 'Shop approved'),
+                onPressed: () => app.setApproval(s, 'approved', approval == 'suspended' ? 'Shop restored' : 'Shop approved'),
                 child: Text(approval == 'suspended' ? 'Restore shop' : 'Approve'),
               ),
-            if (approval == 'pending') OutlinedButton(onPressed: () => reject(context, app, s), child: const Text('Reject')),
-            if (approval == 'approved')
+            if (approval == 'pending' && !app.working.contains(s['id'])) OutlinedButton(onPressed: () => reject(context, app, s), child: const Text('Reject')),
+            if (approval == 'approved' && !app.working.contains(s['id']))
               OutlinedButton(
                 onPressed: () async {
                   final why = await ask(context, 'Suspend ${s['name']}', 'Reason (the seller sees this)');
-                  if (why != null) await setShop(app, s, 'suspended', 'Shop suspended', why);
+                  if (why != null) await app.setApproval(s, 'suspended', 'Shop suspended', why);
                 },
                 child: const Text('Suspend shop'),
               ),
