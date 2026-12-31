@@ -283,6 +283,7 @@ async function upload(value){
 
 const toItem=r=>{
   const it={id:r.id,name:r.name,price:Number(r.price),desc:r.description,photos:r.photos||[],image:r.photos?.[0]||r.emoji||'📦'};
+  if(r.offer_price!=null)it.offerPrice=Number(r.offer_price);
   if(r.stock!=null)it.stock=r.stock;
   if(r.duration)it.duration=r.duration;
   if(r.emoji)it.emoji=r.emoji;
@@ -300,16 +301,19 @@ async function load(){
   if(u)[orders,bookings,notifs,codes]=await Promise.all([
     q('orders'), q('bookings'), q('notifications'), sb.from('handover_codes').select('*')
   ]).then(a=>a.map(ok));
+  let addresses=[],alerts=[];
+  if(u)[addresses,alerts]=await Promise.all([sb.from('addresses').select('*').order('created_at'), sb.from('stock_alerts').select('item_id')]).then(a=>a.map(ok));
   // Only the buyer can read a handover code; sellers get an empty list.
   const codeOf={};
   codes.forEach(c=>codeOf[c.order_id||c.booking_id]=c.code);
   const reviewMap={};
-  reviews.forEach(r=>(reviewMap[r.item_id||r.business_id]??=[]).push({id:r.id,customerName:r.customer_name,rating:r.rating,comment:r.comment}));
+  reviews.forEach(r=>(reviewMap[r.item_id||r.business_id]??=[]).push({id:r.id,customerName:r.customer_name,rating:r.rating,comment:r.comment,reply:r.reply||''}));
   return {
     businesses:biz.map(b=>({id:b.id,ownerEmail:u&&b.owner_id===u.id?u.email:'',name:b.name,description:b.description,type:b.type,category:b.category,rating:Number(b.rating),reviewsCount:b.reviews_count,distance:b.distance,status:b.status,state:b.state,district:b.district,locality:b.locality,address:b.address,contact:b.contact,hours:b.hours,premium:b.premium,deliveryEnabled:b.delivery_enabled,deliveryFee:Number(b.delivery_fee),coverImage:b.cover_image,coverEmoji:b.cover_emoji,ownerId:b.owner_id,approval:b.approval||'approved',reviewNote:b.review_note||'',items:items.filter(i=>i.business_id===b.id).map(toItem)})),
-    reservations:orders.map(r=>({...common(r),code:codeOf[r.id]||'',items:r.items,subtotal:Number(r.subtotal),deliveryFee:Number(r.delivery_fee),total:Number(r.total),fulfillment:r.fulfillment,deliveryAddress:r.delivery_address})),
-    bookings:bookings.map(r=>({...common(r),code:codeOf[r.id]||'',svcId:r.service_id,svcName:r.service_name,price:Number(r.price),duration:r.duration,date:r.date,time:r.time,address:r.address||''})),
+    reservations:orders.map(r=>({...common(r),code:codeOf[r.id]||'',items:r.items,subtotal:Number(r.subtotal),deliveryFee:Number(r.delivery_fee),total:Number(r.total),fulfillment:r.fulfillment,deliveryAddress:r.delivery_address,declineReason:r.decline_reason||''})),
+    bookings:bookings.map(r=>({...common(r),code:codeOf[r.id]||'',svcId:r.service_id,svcName:r.service_name,price:Number(r.price),duration:r.duration,date:r.date,time:r.time,address:r.address||'',declineReason:r.decline_reason||'',newDate:r.new_date||'',newTime:r.new_time||''})),
     reviews:reviewMap,
+    addresses,stockAlerts:alerts.map(a=>a.item_id),
     notifications:u?{[u.email]:notifs.map(n=>({id:n.id,title:n.title,message:n.message,link:n.link,read:n.read,timestamp:Date.parse(n.created_at)}))}:{},
     categories:{products:cats.filter(c=>c.type==='products').map(c=>c.name),services:cats.filter(c=>c.type==='services').map(c=>c.name)}
   };
@@ -325,7 +329,7 @@ async function saveBiz(b,isNew){
 async function saveItem(bizId,it,isNew){
   const photos=[];
   for(const p of it.photos||[])photos.push(await upload(p));
-  const row={name:it.name,price:it.price,stock:it.stock??null,duration:it.duration??null,description:it.desc||'',emoji:it.emoji??null,photos};
+  const row={name:it.name,price:it.price,offer_price:it.offerPrice??null,stock:it.stock??null,duration:it.duration??null,description:it.desc||'',emoji:it.emoji??null,photos};
   if(isNew)changed(await sb.from('items').insert({id:it.id,business_id:bizId,...row}).select('id'));
   else changed(await sb.from('items').update(row).eq('id',it.id).select('id'));
 }
@@ -360,6 +364,14 @@ window.api={
   deletePush:async(endpoint)=>ok(await sb.rpc('delete_push_subscription',{p_endpoint:endpoint})),
   setBookingStatus:async(id,status,code)=>ok(await sb.rpc('set_booking_status',{p_id:id,p_status:status,p_code:code||null})),
   submitReview:async(biz,item,rating,comment)=>ok(await sb.rpc('submit_review',{p_business:biz,p_item:item,p_rating:rating,p_comment:comment})),
+  decline:async(kind,id,reason)=>ok(await sb.rpc('decline',{p_kind:kind,p_id:id,p_reason:reason})),
+  replyReview:async(id,reply)=>ok(await sb.rpc('reply_review',{p_id:id,p_reply:reply})),
+  requestReschedule:async(id,date,time)=>ok(await sb.rpc('request_reschedule',{p_id:id,p_date:date,p_time:time})),
+  answerReschedule:async(id,accept)=>ok(await sb.rpc('answer_reschedule',{p_id:id,p_accept:accept})),
+  saveAddress:async(id,row)=>id?changed(await sb.from('addresses').update(row).eq('id',id).select('id')):changed(await sb.from('addresses').insert(row).select('id')),
+  deleteAddress:async(id)=>changed(await sb.from('addresses').delete().eq('id',id).select('id')),
+  setStockAlert:async(itemId,on)=>ok(on?await sb.from('stock_alerts').upsert({item_id:itemId},{onConflict:'user_id,item_id',ignoreDuplicates:true}):await sb.from('stock_alerts').delete().eq('item_id',itemId)),
+  updateProfile:async(id,row)=>changed(await sb.from('profiles').update(row).eq('id',id).select('id')),
   markRead:async(id)=>ok(await sb.from('notifications').update({read:true}).eq('id',id)),
   clearNotifications:async()=>{ const u=await currentUser(); if(u)ok(await sb.from('notifications').delete().eq('user_id',u.id)); },
   subscribe:cb=>sb.channel('sorted').on('postgres_changes',{event:'*',schema:'public'},cb).subscribe(),
@@ -409,7 +421,7 @@ const I={
   download:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>',
 };
 
-window._db={users:[],businesses:[],reservations:[],bookings:[],reviews:{},notifications:{}};
+window._db={users:[],businesses:[],reservations:[],bookings:[],reviews:{},notifications:{},addresses:[],stockAlerts:[]};
 const db=window._db;
 function store(k,v){try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v));}catch(e){return null;}}
 function localDate(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
@@ -431,6 +443,7 @@ const st={
   oVerifyCode:'',oVerifyResult:null,oVerifyError:null,
   oDeliveryGateId:null,oDeliveryGateCode:'',oDeliveryGateError:'',
   oPickupGateId:null,oPickupGateCode:'',oPickupGateError:'',
+  form:null,showForm:false,oShowReviews:false,
   pushOn:false,cOpen:{},ordersTab:null,showSettings:false,cHighlightOrder:null,
   oBookGateId:null,oBookGateCode:'',oBookGateError:'',
   oExpandedOrderId:null,
@@ -618,6 +631,8 @@ function openLink(link){
   if(st.view==='customer'){
     st.cBizId=null;st.cType=null;st.cCategory=null;st.cItemDetail=null;
     st.cTab=link.tab==='dashboard'?'home':link.tab||'orders';st.cHighlightOrder=link.orderId||null;if(link.orderId)st.cOpen[link.orderId]=true;
+    // Back-in-stock alerts and review replies open that shop.
+    if(!link.orderId&&link.bizId&&getBiz(link.bizId)){st.cTab='home';st.cBizId=link.bizId;st.cHighlight=link.itemId||null;}
   }else if(st.view==='owner'){
     st.oTab=link.tab==='home'?'dashboard':link.tab||'orders';st.oShowVerify=false;
     st.oExpandedOrderId=link.orderId||null;
@@ -1042,8 +1057,218 @@ function friendlyAuthError(err){
   return'Something went wrong. Please try again.';
 }
 
+/* ── CONTACT, OFFERS, ADDRESSES, PROFILE ── */
+const priceOf=i=>i.offerPrice??i.price;
+function priceHtml(i){
+  return i.offerPrice==null?`₹${i.price}`:`₹${i.offerPrice} <s style="opacity:.55;font-weight:600;font-size:.8em;">₹${i.price}</s> <b style="color:var(--amber);font-size:9px;">OFFER</b>`;
+}
+// Indian numbers typed with or without 0 or +91.
+function phoneDigits(raw){
+  let d=String(raw||'').replace(/\D/g,'');
+  if(d.startsWith('0'))d=d.slice(1);
+  if(d.length===10)d='91'+d;
+  return d.length>=11?d:null;
+}
+function directionsUrl(b){
+  return'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent([b.name,b.address,b.locality,b.district,b.state].filter(x=>String(x||'').trim()).join(', '));
+}
+function contactRow(phone,biz){
+  const d=phoneDigits(phone);if(!d&&!biz)return'';
+  const a=(href,label,out)=>`<a href="${esc(href)}" ${out?'target="_blank" rel="noopener"':''} onclick="event.stopPropagation()" style="flex:1;text-align:center;padding:9px;border-radius:10px;border:1px solid var(--line);font-size:11px;font-weight:800;color:var(--accent);text-decoration:none;">${label}</a>`;
+  return`<div class="contact-row" style="display:flex;gap:8px;margin:8px 0;">${d?a('tel:+'+d,'📞 Call')+a('https://wa.me/'+d,'💬 WhatsApp',true):''}${biz?a(directionsUrl(biz),'📍 Directions',true):''}</div>`;
+}
+function stockAlertButton(item){
+  const on=db.stockAlerts.includes(item.id);
+  return`<button class="notify-btn" onclick="event.stopPropagation();toggleStockAlert('${item.id}')" style="padding:6px 10px;border-radius:8px;font-size:10px;font-weight:800;border:1px solid var(--line);color:${on?'var(--accent)':'var(--soft)'};">${on?'🔔 Alert on':'🔕 Notify me'}</button>`;
+}
+function toggleStockAlert(id){
+  if(!requireCustomerLogin())return;
+  const on=db.stockAlerts.includes(id);
+  db.stockAlerts=on?db.stockAlerts.filter(x=>x!==id):[...db.stockAlerts,id];
+  toast(on?'Alert turned off':"We'll tell you when it's back");
+  cloud(()=>window.api.setStockAlert(id,!on));
+}
+
+// One small form drawer, used by every new dialog.
+function openForm(form){
+  form.vals={};form.fields.forEach(f=>form.vals[f.key]=f.value??'');
+  st.form=form;st.showForm=true;render();
+}
+function closeForm(){st.showForm=false;st.form=null;render();}
+async function submitForm(){
+  const f=st.form;if(!f||f.busy)return;
+  f.busy=true;
+  const done=await f.submit(f.vals);
+  f.busy=false;
+  if(done!==false&&st.form===f)closeForm();
+}
+function formQuick(i){const f=st.form;f.vals[f.quickKey]=f.quick[i];render();}
+function formChip(key,i){const f=st.form;f.vals[key]=f.fields.find(x=>x.key===key).options[i];render();}
+function formHtml(){
+  const f=st.form;
+  return`<div class="overlay bottom"><div class="drawer-box">
+    <div class="modal-head"><h3>${esc(f.title)}</h3><button class="x-btn" onclick="closeForm()">${I.x}</button></div>
+    ${f.quick?`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">${f.quick.map((q,i)=>`<button onclick="formQuick(${i})" style="padding:7px 10px;border-radius:999px;background:var(--chip);font-size:11px;font-weight:700;color:var(--soft);">${esc(q)}</button>`).join('')}</div>`:''}
+    ${f.fields.map(x=>`<div class="field"><label class="flbl">${esc(x.label)}</label>${x.options?`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">${x.options.map((o,i)=>`<button onclick="formChip('${x.key}',${i})" style="padding:8px 4px;border-radius:10px;font-size:10px;font-weight:700;border:1px solid ${f.vals[x.key]===o?HULU:'var(--chip)'};background:${f.vals[x.key]===o?HULU:'var(--card)'};color:${f.vals[x.key]===o?'#000':'var(--soft)'};">${o}</button>`).join('')}</div>`
+      :x.type==='textarea'?`<textarea class="form-input" rows="2" data-f="form-${x.key}" maxlength="${x.max||400}" oninput="st.form.vals.${x.key}=this.value">${esc(f.vals[x.key])}</textarea>`
+      :`<input class="form-input" type="${x.type||'text'}" data-f="form-${x.key}" maxlength="${x.max||60}" ${x.min?`min="${x.min}"`:''} value="${esc(f.vals[x.key])}" oninput="st.form.vals.${x.key}=this.value">`}</div>`).join('')}
+    <button class="btn-green" style="width:100%;" onclick="submitForm()">${esc(f.yes||'Save')}</button>
+  </div></div>`;
+}
+
+// ── Saved addresses ──
+function editAddress(id,text,phone){
+  const a=db.addresses.find(x=>x.id===id);
+  openForm({title:a?'Edit address':'Save address',fields:[
+    {key:'label',label:'Name (Home, Shop…)',value:a?a.label:'Home',max:30},
+    {key:'address',label:'Address',type:'textarea',value:a?a.address:text||''},
+    {key:'phone',label:'Phone (optional)',type:'tel',value:a?a.phone:phone||'',max:20}],
+    submit:async v=>{
+      const row={label:v.label.trim(),address:v.address.trim(),phone:v.phone.trim()};
+      if(!row.label||!row.address){toast('Enter a name and an address','error');return false;}
+      const ok=await cloud(()=>window.api.saveAddress(a?a.id:null,row));
+      if(ok){await loadCloudData();toast('Address saved');}
+      return ok;
+    }});
+}
+function deleteAddress(id){
+  if(!window.confirm('Delete this address?'))return;
+  db.addresses=db.addresses.filter(a=>a.id!==id);toast('Address deleted','info');
+  cloud(()=>window.api.deleteAddress(id));
+}
+function addressPicker(target){
+  return`<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px;">${db.addresses.map(a=>`<button onclick="useAddress('${a.id}','${target}')" style="padding:7px 10px;border-radius:999px;background:var(--chip);font-size:11px;font-weight:700;color:var(--soft);">📍 ${esc(a.label)}</button>`).join('')}<button onclick="saveTyped('${target}')" style="font-size:11px;font-weight:800;color:var(--accent);">Save this address</button></div>`;
+}
+function useAddress(id,target){
+  const a=db.addresses.find(x=>x.id===id);if(!a)return;
+  if(target==='booking')st.cBookingDraft.address=a.address;
+  else{const d=cSession().deliveryAddress;d.address=a.address;if(a.phone)d.phone=a.phone;}
+  render();
+}
+function saveTyped(target){
+  const d=target==='booking'?{address:st.cBookingDraft.address,phone:''}:cSession().deliveryAddress;
+  if(!d.address.trim()){toast('Type the address first','error');return;}
+  editAddress(null,d.address.trim(),d.phone);
+}
+function addressPanel(){
+  return`<div class="panel"><div class="panel-title"><span>Saved addresses</span><button onclick="editAddress(null)" style="font-size:11px;font-weight:700;color:var(--accent);">+ Add</button></div>
+    ${db.addresses.length?db.addresses.map(a=>`<div class="catalog-row"><div style="min-width:0;cursor:pointer;" onclick="editAddress('${a.id}')"><strong style="color:var(--text);display:block;">${esc(a.label)}</strong><span class="small-muted">${esc(a.address)}${a.phone?' · '+esc(a.phone):''}</span></div>
+      <button onclick="deleteAddress('${a.id}')" aria-label="Delete address" style="padding:5px;border-radius:8px;background:rgba(244,63,94,0.1);color:var(--rose);">${I.trash}</button></div>`).join(''):`<div class="small-muted" style="text-align:center;padding:10px;">No saved addresses yet.</div>`}</div>`;
+}
+
+// ── Profile ──
+function profileButtons(){
+  return`<div class="flex-gap" style="margin-bottom:10px;"><button class="btn-ghost" style="flex:1;" onclick="editProfile()">Edit profile</button><button class="btn-ghost" style="flex:1;" onclick="changePassword()">Password</button></div>`;
+}
+function activeUser(){return(st.view==='owner'?oSession():cSession())?.user;}
+function editProfile(){
+  const u=activeUser();if(!u)return;
+  openForm({title:'Edit profile',fields:[{key:'name',label:'Name',value:u.name},{key:'mobile',label:'Mobile',type:'tel',value:u.mobile||'',max:15}],
+    submit:async v=>{
+      const row={name:v.name.trim(),mobile:v.mobile.trim()};
+      if(!row.name||!phoneDigits(row.mobile)){toast('Enter your name and a 10-digit mobile number','error');return false;}
+      const ok=await cloud(()=>window.api.updateProfile(u.id,row));
+      if(ok){Object.assign(u,row);toast('Profile updated');}
+      return ok;
+    }});
+}
+function changePassword(){
+  const u=activeUser();if(!u)return;
+  openForm({title:'Change password',yes:'Change',fields:[
+    {key:'old',label:'Current password',type:'password'},{key:'next',label:'New password',type:'password'},{key:'again',label:'New password again',type:'password'}],
+    submit:async v=>{
+      if(v.next.length<6){toast('Use at least 6 characters','error');return false;}
+      if(v.next!==v.again){toast('The new passwords do not match','error');return false;}
+      try{await window.api.signIn(u.email,v.old);}
+      catch(e){const m=friendlyAuthError(e);toast(/invalid|incorrect|wrong/i.test(e.message||'')?'Your current password is wrong.':m,'error');return false;}
+      try{await window.api.updatePassword(v.next);}
+      catch(e){toast(friendlyAuthError(e),'error');return false;}
+      toast('Password changed');return true;
+    }});
+}
+
+// ── Orders and bookings ──
+function orderAgain(id){
+  const o=db.reservations.find(r=>r.id===id);if(!o)return;
+  const b=getBiz(o.bizId);
+  if(!b||b.approval!=='approved'){toast('This shop is not available any more','error');return;}
+  if(b.status!=='Open'){toast('This shop is closed right now','error');return;}
+  const cart={};let missing=0;
+  for(const line of o.items){
+    const item=b.items.find(i=>i.id===line.id);
+    const q=item?Math.min(line.qty,item.stock??line.qty):0;
+    if(q<line.qty)missing++;
+    if(q>0)cart[line.id]=q;
+  }
+  if(!Object.keys(cart).length){toast('None of these items are available now','error');return;}
+  cSession().cart[b.id]=cart;st.cTab='cart';st.cBizId=null;
+  toast(missing?'Added to cart. Some items are short or gone.':'Added to cart');
+}
+function reschedule(id){
+  const k=db.bookings.find(b=>b.id===id);if(!k)return;
+  const today=localDate(new Date());
+  openForm({title:'Choose a new time',yes:'Ask for this time',fields:[
+    {key:'date',label:'Date',type:'date',min:today,value:k.date<today?today:k.date},
+    {key:'time',label:'Time slot',options:SLOTS,value:SLOTS.includes(k.time)?k.time:'10:30 AM'}],
+    submit:async v=>{
+      const ok=await cloud(()=>window.api.requestReschedule(id,v.date,v.time));
+      if(ok)toast('Sent. The provider has to accept it.');
+      return ok;
+    }});
+}
+function answerReschedule(id,accept){
+  cloud(async()=>{await window.api.answerReschedule(id,accept);toast(accept?'New time accepted':'Kept the old time');});
+}
+function rescheduleAsk(bk){
+  if(!bk.newDate)return'';
+  return`<div onclick="event.stopPropagation()" style="margin-top:10px;padding:10px;border-radius:10px;border:1px solid var(--amber);">
+    <p style="font-size:11px;font-weight:800;color:var(--text);margin:0 0 8px;">🕒 Buyer asks for ${esc(bk.newDate)} ${esc(bk.newTime)}</p>
+    <div class="flex-gap"><button class="btn-green grow" onclick="answerReschedule('${bk.id}',true)">Accept new time</button><button class="btn-ghost" onclick="answerReschedule('${bk.id}',false)">Keep old time</button></div></div>`;
+}
+const declinedLine=r=>r.declineReason?`<p style="font-size:11px;font-weight:700;color:var(--rose);margin:8px 0 0;">Declined: ${esc(r.declineReason)}</p>`:'';
+
+// ── Decline with a reason, reply to reviews ──
+function declineForm(kind,id){
+  const booking=kind==='booking';
+  openForm({title:'Decline '+kind,yes:'Decline',quickKey:'why',
+    quick:booking?['Not available at that time','Too far away','Service not offered now']:['Out of stock','Shop is closing','Cannot deliver there'],
+    fields:[{key:'why',label:'Reason (the buyer sees this)',type:'textarea',max:200}],
+    submit:async v=>{
+      if(!v.why.trim()){toast('Give a reason so the buyer knows why','error');return false;}
+      const ok=await cloud(()=>window.api.decline(kind,id,v.why.trim()));
+      if(ok)toast(booking?'Booking declined':'Order declined');
+      return ok;
+    }});
+}
+const replyBox=r=>r.reply?`<div class="reply-box" style="margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--green-dim);font-size:11px;font-weight:600;color:var(--soft);">Shop replied: ${esc(r.reply)}</div>`:'';
+function myReviews(myBiz){
+  return myBiz.flatMap(b=>[...(db.reviews[b.id]||[]).map(r=>({...r,about:b.name})),...b.items.flatMap(i=>(db.reviews[i.id]||[]).map(r=>({...r,about:b.name+' · '+i.name})))]);
+}
+function replyForm(reviewId){
+  const r=myReviews(myBizList()).find(x=>x.id===reviewId);if(!r)return;
+  openForm({title:'Reply to '+r.customerName,fields:[{key:'reply',label:'Your reply (everyone can see it)',type:'textarea',value:r.reply}],
+    submit:async v=>{
+      const text=v.reply.trim();
+      const ok=await cloud(()=>window.api.replyReview(reviewId,text));
+      if(ok)toast(text?'Reply posted':'Reply removed');
+      return ok;
+    }});
+}
+function renderOwnerReviews(myBiz){
+  const list=myReviews(myBiz);
+  return`<div class="section">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;"><button class="x-btn" aria-label="Back" onclick="st.oShowReviews=false;render()">${I.back}</button><h2 style="font-size:18px;font-weight:900;color:var(--strong);margin:0;">Reviews</h2></div>
+    ${!list.length?`<div class="empty-state">No reviews yet.</div>`:''}
+    ${list.map(r=>`<div class="panel"><span class="small-muted">${esc(r.about)}</span><div class="review-box"><div class="top"><strong>${esc(r.customerName)}</strong>${starsHtml(r.rating)}</div><p>${esc(r.comment)}</p></div>${replyBox(r)}
+      <div style="text-align:right;margin-top:8px;"><button onclick="replyForm('${r.id}')" style="font-size:11px;font-weight:800;color:var(--accent);">${r.reply?'Edit reply':'Reply'}</button></div></div>`).join('')}
+  </div>`;
+}
+
 function friendlyCloudError(err){
   const c=(err&&err.code)||'',m=(err&&err.message)||'';
+  if(m.includes('SAME_SLOT'))return'That is already the booked time.';
+  if(m.includes('BAD_STATUS'))return'This has already changed. Refresh and try again.';
+  if(m.includes('items_offer_price_check'))return'The offer price must be lower than the price.';
   if(m==='TOO_LATE')return'It is too late to cancel this now.';
   if(m.startsWith('INSUFFICIENT_STOCK:'))return`Not enough stock for "${m.slice(19)}".`;
   if(m.includes('BLOCKED'))return'Your account has been blocked. Contact SORTED support.';
@@ -1346,6 +1571,7 @@ function openEditItem(itemId){
     type:ob.type==='products'?'product':'service',
     name:item.name,
     price:String(item.price),
+    offer:item.offerPrice!=null?String(item.offerPrice):'',
     detail:item.stock!=null?String(item.stock):(item.duration||''),
     emoji:item.emoji||'📦',
     photos:item.photos&&item.photos.length?[...item.photos]:[],
@@ -1358,10 +1584,12 @@ function openEditItem(itemId){
 function saveItem(){
   const ni=st.newItem;const ob=activeBiz();if(!ob)return;
   if(!ni.name.trim()||!ni.price){toast('Name and price required','error');return;}
+  const offer=String(ni.offer||'').trim()===''?null:parseFloat(ni.offer);
+  if(offer!=null&&!(offer>0&&offer<parseFloat(ni.price))){toast('The offer price must be lower than the price','error');return;}
   if(ni.editId){
     const item=ob.items.find(i=>i.id===ni.editId);
     if(!item){toast('Item not found','error');return;}
-    item.name=ni.name;item.price=parseFloat(ni.price);
+    item.name=ni.name;item.price=parseFloat(ni.price);item.offerPrice=offer??undefined;
     item.photos=ni.photos.length?[...ni.photos]:[];
     item.desc=(ni.desc||'').trim();
     item.image=ni.photos.length?ni.photos[0]:ni.emoji;
@@ -1374,6 +1602,7 @@ function saveItem(){
     return;
   }
   const item={id:uid(),name:ni.name,price:parseFloat(ni.price),photos:ni.photos.length?[...ni.photos]:[],desc:(ni.desc||'').trim()};
+  if(offer!=null)item.offerPrice=offer;
   // primary image = first photo or emoji
   item.image=ni.photos.length?ni.photos[0]:ni.emoji;
   if(ni.type==='product'){const n=parseInt(ni.detail);item.stock=Number.isNaN(n)?10:Math.max(0,n);item.emoji=ni.emoji;}
@@ -1457,7 +1686,7 @@ function saveCategory(type,name){cloud(()=>window.api.addCategory(type,name));}
    and leave the app, which is the correct behavior. */
 const NAV_FIELDS=['view','authScreen','cTab','cType','cCategory','cBizId','cItemDetail',
   'cReviewItemId','cReviewBizId','cBookingDraft','oTab','oShowVerify','oShowAddBiz','oShowEditBiz',
-  'oShowAddItem','showDeleteBizConfirm','lightbox','showNotifications','showLocationModal'];
+  'oShowAddItem','showDeleteBizConfirm','lightbox','showNotifications','showLocationModal','showForm','oShowReviews'];
 function navSnapshot(){const s={};NAV_FIELDS.forEach(k=>s[k]=st[k]);return s;}
 function navKeyStr(snap){return JSON.stringify(snap);}
 let _lastNavKey=null;
@@ -1512,6 +1741,7 @@ function ordersTabs(cur,newRes,newBook){
 const latestFirst=list=>[...list].sort((a,b)=>b.timestamp-a.timestamp);
 function render(){
   if(!(st.view==='customer'&&st.cTab==='orders')&&!(st.view==='owner'&&st.oTab==='orders'))st.ordersTab=null;
+  if(st.oTab!=='dashboard')st.oShowReviews=false;
   renderCore();
   updateBadge();
   if(_restoringNav){_lastNavKey=navKeyStr(navSnapshot());return;}
@@ -1800,7 +2030,7 @@ function renderServicesBrowse(){
     </div>
     ${list.length?list.map(b=>`<div class="biz-tile" onclick="st.cBizId='${b.id}';render()">
       <div class="tile-bg">${coverImgHtml(b)}</div>
-      <div class="tile-top"><span style="background:rgba(0,0,0,0.55);backdrop-filter:blur(4px);color:var(--green);font-size:9px;font-weight:800;padding:3px 8px;border-radius:6px;">${b.items.length?'From ₹'+Math.min(...b.items.map(i=>i.price)):'No services yet'}</span></div>
+      <div class="tile-top"><span style="background:rgba(0,0,0,0.55);backdrop-filter:blur(4px);color:var(--green);font-size:9px;font-weight:800;padding:3px 8px;border-radius:6px;">${b.items.length?'From ₹'+Math.min(...b.items.map(priceOf)):'No services yet'}</span></div>
       <div class="tile-content">
         <div style="min-width:0;"><h4>${esc(b.name)}</h4><p class="sub">${esc([b.locality,b.district].filter(Boolean).join(', ')||b.address)}</p></div>
         <div class="rate-pill" style="color:var(--amber);">${I.star}${b.reviewsCount?b.rating:'New'}</div>
@@ -1885,15 +2115,16 @@ function renderBizProfile(){
       ${b.type==='products'?`<div class="row">${b.deliveryEnabled?`<span style="color:var(--blue);font-weight:700;">🚚 Delivery +₹${b.deliveryFee}</span>`:`<span class="small-muted">Self-pickup only</span>`}</div>`:''}
     </div>
     <div class="section">
+      ${contactRow(b.contact,b)}
       <div class="section-title" style="margin-top:0;">${b.type==='products'?'Products':'Services'}</div>
       ${b.type==='products'?`
       <div class="item-grid">${b.items.length?b.items.map(item=>{
         const qty=busCart[item.id]||0;
         return`<div class="item-card ${st.cHighlight===item.id?'hl':''}" style="cursor:pointer;" onclick="openItemDetail('${b.id}','${item.id}')">
           <div>${itemImgHtml(item,true)}
-          <h4>${esc(item.name)}</h4><span class="price">₹${item.price}</span></div>
+          <h4>${esc(item.name)}</h4><span class="price">${priceHtml(item)}</span></div>
           <div class="item-foot" onclick="event.stopPropagation()"><span class="stock-txt">Stock:${item.stock}</span>
-            ${s?`<div class="qty-box">
+            ${item.stock===0&&!qty?stockAlertButton(item):s?`<div class="qty-box">
               <button onclick="qtyChange('${b.id}','${item.id}',-1,${item.stock??999})">${I.minus}</button>
               <span>${qty}</span>
               <button onclick="qtyChange('${b.id}','${item.id}',1,${item.stock??999})">${I.plus}</button>
@@ -1914,14 +2145,14 @@ function renderBizProfile(){
             <button onclick="itemGalleryNext('svc_${item.id}',${photos.length},event)" style="position:absolute;right:1px;top:50%;transform:translateY(-50%);background:rgba(0,0,0,0.55);border-radius:50%;width:16px;height:16px;display:flex;align-items:center;justify-content:center;color:var(--strong);font-size:10px;">›</button>`:''}`;})()} 
           </div>`:``}
           <div style="flex:1;min-width:0;"><h4>${esc(item.name)}</h4><p>${esc(item.desc||'Professional service')}</p>
-          <div class="svc-meta"><span class="dur-pill">${esc(item.duration||'45 mins')}</span><span class="svc-price">₹${item.price}</span></div></div>
+          <div class="svc-meta"><span class="dur-pill">${esc(item.duration||'45 mins')}</span><span class="svc-price">${priceHtml(item)}</span></div></div>
           ${s?`<button style="padding:9px 14px;border-radius:10px;background:var(--green);color:#000;font-size:11px;font-weight:800;flex-shrink:0;" onclick="event.stopPropagation();bookService('${b.id}','${item.id}')">Book</button>`:`<span class="small-muted" style="font-size:10px;">Log in</span>`}
         </div>`;
       }).join(''):`<div class="empty-state" style="padding:30px;font-size:11px;">No services listed yet.</div>`}</div>`}
     </div>
     ${b.type==='products'&&Object.keys(busCart).length>0?`
     <div class="sticky-cart">
-      <div><span class="lbl">Cart — this shop</span><span class="amt">₹${Object.entries(busCart).reduce((sum,[id,qty])=>{const p=b.items.find(i=>i.id===id);return sum+(p?p.price*qty:0);},0)}</span></div>
+      <div><span class="lbl">Cart — this shop</span><span class="amt">₹${Object.entries(busCart).reduce((sum,[id,qty])=>{const p=b.items.find(i=>i.id===id);return sum+(p?priceOf(p)*qty:0);},0)}</span></div>
       <button class="reserve-btn" onclick="st.cBizId=null;st.cTab='cart';render()">${I.bag} Cart</button>
     </div>`:''}
     <div class="section" style="background:rgba(var(--tint2),.4);border-top:1px solid var(--border);">
@@ -1939,7 +2170,7 @@ function renderBizProfile(){
         </div>
       </div>`:''}
       <div style="margin-top:12px;">
-        ${reviews.map(r=>`<div class="review-box"><div class="top"><strong>${esc(r.customerName)}</strong>${starsHtml(r.rating)}</div><p>${esc(r.comment)}</p></div>`).join('')}
+        ${reviews.map(r=>`<div class="review-box"><div class="top"><strong>${esc(r.customerName)}</strong>${starsHtml(r.rating)}</div><p>${esc(r.comment)}</p>${replyBox(r)}</div>`).join('')}
         ${!reviews.length?`<div class="review-box"><p style="color:var(--muted2);font-style:italic;">No reviews yet. Be the first!</p></div>`:''}
       </div>
     </div>
@@ -1978,7 +2209,7 @@ function renderItemDetail(){
     <div class="section">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:6px;">
         <h2 style="font-size:18px;font-weight:900;color:var(--strong);margin:0;">${esc(item.name)}</h2>
-        <span style="font-size:16px;font-weight:900;color:var(--accent);flex-shrink:0;">₹${item.price}</span>
+        <span style="font-size:16px;font-weight:900;color:var(--accent);flex-shrink:0;">${priceHtml(item)}</span>
       </div>
       <p style="font-size:11px;color:var(--muted2);margin:0 0 10px;">at <strong style="color:var(--soft);">${esc(b.name)}</strong></p>
       ${avgRating!==null?`<div style="display:flex;align-items:center;gap:6px;margin-bottom:10px;">${starsHtml(Math.round(avgRating))}<span style="font-size:11px;font-weight:700;color:var(--soft);">${avgRating.toFixed(1)} (${reviews.length} review${reviews.length>1?'s':''})</span></div>`:''}
@@ -1988,14 +2219,14 @@ function renderItemDetail(){
         <p style="font-size:12px;color:var(--soft);line-height:1.6;margin:0;font-weight:500;">${esc(item.desc||'No description provided.')}</p>
       </div>
       ${isProduct?`
-        ${s?`<div class="panel">
+        ${item.stock===0&&!qty?`<div class="panel" style="display:flex;justify-content:space-between;align-items:center;"><span style="font-size:12px;font-weight:800;color:var(--rose);">Out of stock</span>${stockAlertButton(item)}</div>`:s?`<div class="panel">
           <div style="display:flex;justify-content:space-between;align-items:center;">
             <span style="font-size:12px;font-weight:700;color:var(--soft);">Quantity</span>
             <div class="qty-box"><button onclick="qtyChange('${b.id}','${item.id}',-1,${item.stock??999})">${I.minus}</button><span>${qty}</span><button onclick="qtyChange('${b.id}','${item.id}',1,${item.stock??999})">${I.plus}</button></div>
           </div>
           ${qty>0?`<div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding-top:12px;border-top:1px solid var(--border);">
-            <span style="font-size:11px;color:var(--muted2);font-weight:600;">${qty} × ₹${item.price}</span>
-            <span style="font-size:15px;font-weight:900;color:var(--strong);">₹${item.price*qty}</span>
+            <span style="font-size:11px;color:var(--muted2);font-weight:600;">${qty} × ₹${priceOf(item)}</span>
+            <span style="font-size:15px;font-weight:900;color:var(--strong);">₹${priceOf(item)*qty}</span>
           </div>
           <button class="btn-green" style="width:100%;margin-top:12px;display:flex;align-items:center;justify-content:center;gap:6px;" onclick="st.cItemDetail=null;st.cBizId=null;st.cTab='cart';render()">${I.bag} View Cart</button>`:''}
         </div>`:`<div class="empty-state" style="padding:14px;">Log in to add to cart.</div>`}
@@ -2015,7 +2246,7 @@ function renderItemDetail(){
           <button class="btn-green" style="padding:8px 14px;" onclick="submitItemReview()">Submit</button>
         </div>
       </div>`:''}
-      ${reviews.map(r=>`<div class="review-box"><div class="top"><strong>${esc(r.customerName)}</strong>${starsHtml(r.rating)}</div><p>${esc(r.comment)}</p></div>`).join('')}
+      ${reviews.map(r=>`<div class="review-box"><div class="top"><strong>${esc(r.customerName)}</strong>${starsHtml(r.rating)}</div><p>${esc(r.comment)}</p>${replyBox(r)}</div>`).join('')}
       ${!reviews.length?`<div class="review-box"><p style="color:var(--muted2);font-style:italic;">No reviews yet. Be the first!</p></div>`:''}
     </div>
   </div>`;
@@ -2039,8 +2270,8 @@ function renderSearch(){
     </div>
     ${!q?`<div class="empty-state">Type to search.</div>`:''}
     ${bizsMatch.length?`<div class="section-title">Businesses</div>${bizsMatch.map(b=>`<div class="biz-row" onclick="st.cBizId='${b.id}';st.cTab='home';render()"><div class="thumb">${thumbImgHtml(b)}</div><div class="info"><h4>${esc(b.name)}</h4><p class="sub">${esc(b.category)}</p></div>${I.chevron}</div>`).join('')}`:''}
-    ${prodsMatch.length?`<div class="section-title">Products</div>${prodsMatch.map(p=>{const ph=p.photos&&p.photos.length?p.photos[0]:null;return`<div class="biz-row" onclick="st.cBizId='${p.biz.id}';st.cHighlight='${p.id}';st.cTab='home';render()"><span style="font-size:18px;">${ph?`<img src="${esc(ph)}" style="width:32px;height:32px;object-fit:cover;border-radius:6px;">`:esc(p.emoji||p.image||'📦')}</span><div class="info"><h4>${esc(p.name)}</h4><p class="sub">at <strong>${esc(p.biz.name)}</strong></p></div><span style="font-weight:800;color:var(--accent);font-size:12px;">₹${p.price}</span></div>`;}).join('')}`:''}
-    ${svcsMatch.length?`<div class="section-title">Services</div>${svcsMatch.map(s=>`<div class="biz-row" onclick="st.cBizId='${s.biz.id}';st.cHighlight='${s.id}';st.cTab='home';render()"><span style="font-size:18px;">⚡</span><div class="info"><h4>${esc(s.name)}</h4><p class="sub">by <strong>${esc(s.biz.name)}</strong></p></div><span style="font-weight:800;color:var(--accent);font-size:12px;">₹${s.price}</span></div>`).join('')}`:''}
+    ${prodsMatch.length?`<div class="section-title">Products</div>${prodsMatch.map(p=>{const ph=p.photos&&p.photos.length?p.photos[0]:null;return`<div class="biz-row" onclick="st.cBizId='${p.biz.id}';st.cHighlight='${p.id}';st.cTab='home';render()"><span style="font-size:18px;">${ph?`<img src="${esc(ph)}" style="width:32px;height:32px;object-fit:cover;border-radius:6px;">`:esc(p.emoji||p.image||'📦')}</span><div class="info"><h4>${esc(p.name)}</h4><p class="sub">at <strong>${esc(p.biz.name)}</strong></p></div><span style="font-weight:800;color:var(--accent);font-size:12px;">${priceHtml(p)}</span></div>`;}).join('')}`:''}
+    ${svcsMatch.length?`<div class="section-title">Services</div>${svcsMatch.map(s=>`<div class="biz-row" onclick="st.cBizId='${s.biz.id}';st.cHighlight='${s.id}';st.cTab='home';render()"><span style="font-size:18px;">⚡</span><div class="info"><h4>${esc(s.name)}</h4><p class="sub">by <strong>${esc(s.biz.name)}</strong></p></div><span style="font-weight:800;color:var(--accent);font-size:12px;">${priceHtml(s)}</span></div>`).join('')}`:''}
     ${q&&!bizsMatch.length&&!prodsMatch.length&&!svcsMatch.length?`<div class="empty-state">No results for "${esc(q)}"</div>`:''}
   </div>`;
 }
@@ -2056,12 +2287,12 @@ function renderCart(){
     const fulfillment=(biz.deliveryEnabled&&s.cartFulfillment[bid]==='delivery')?'delivery':'pickup';
     let sub=0;
     const items=biz.items.filter(i=>bc[i.id]).map(item=>{
-      const qty=bc[item.id];sub+=item.price*qty;
+      const qty=bc[item.id];sub+=priceOf(item)*qty;
       const ph=item.photos&&item.photos.length?item.photos[0]:null;
       return`<div class="catalog-row">
         <div style="display:flex;align-items:center;gap:8px;">
           <span style="font-size:16px;">${ph?`<img src="${esc(ph)}" style="width:32px;height:32px;object-fit:cover;border-radius:6px;">`:esc(item.emoji||item.image||'📦')}</span>
-          <div><p style="font-weight:700;color:var(--text);margin:0;font-size:11px;">${esc(item.name)}</p><span class="small-muted">₹${item.price} each</span></div>
+          <div><p style="font-weight:700;color:var(--text);margin:0;font-size:11px;">${esc(item.name)}</p><span class="small-muted">₹${priceOf(item)} each</span></div>
         </div>
         <div class="qty-box"><button onclick="qtyChange('${bid}','${item.id}',-1,${item.stock??999})">${I.minus}</button><span>${qty}</span><button onclick="qtyChange('${bid}','${item.id}',1,${item.stock??999})">${I.plus}</button></div>
       </div>`;
@@ -2087,6 +2318,7 @@ function renderCart(){
     ${rows}
     ${needAddr?`<div class="panel">
       <div class="panel-title">${I.pin} Delivery Address</div>
+      ${addressPicker('cart')}
       <div class="field"><label class="flbl">Full Address *</label><textarea rows="2" data-f="d-addr" placeholder="House, Street, Landmark, PIN" oninput="cSession().deliveryAddress.address=this.value">${esc(s.deliveryAddress.address)}</textarea></div>
       <div class="field"><label class="flbl">Contact Phone *</label><input class="form-input" data-f="d-phone" placeholder="+91 90000 00000" value="${esc(s.deliveryAddress.phone)}" oninput="cSession().deliveryAddress.phone=this.value"></div>
       <div class="field" style="margin-bottom:0;"><label class="flbl">Notes</label><input class="form-input" data-f="d-notes" placeholder="e.g. Ring bell twice" value="${esc(s.deliveryAddress.notes)}" oninput="cSession().deliveryAddress.notes=this.value"></div>
@@ -2126,7 +2358,10 @@ function renderOrders(){
           ${isDel&&res.deliveryFee?`<div class="li"><span>Delivery</span><span>₹${res.deliveryFee}</span></div>`:''}
           <div class="li" style="border-top:1px solid var(--line);padding-top:6px;margin-top:4px;font-weight:800;color:var(--text);"><span>Total</span><span>₹${res.total}</span></div>
         </div>
-        <div class="code-box"><div><span style="font-size:9px;font-weight:700;color:${isDel?'var(--blue)':'var(--accent)'};display:block;text-transform:uppercase;">${isDel?'Show at doorstep':'Show to merchant'}</span><code>${esc(res.code)}</code></div></div>`:''}
+        <div class="code-box"><div><span style="font-size:9px;font-weight:700;color:${isDel?'var(--blue)':'var(--accent)'};display:block;text-transform:uppercase;">${isDel?'Show at doorstep':'Show to merchant'}</span><code>${esc(res.code)}</code></div></div>
+        ${contactRow(getBiz(res.bizId)?.contact,getBiz(res.bizId))}
+        <button class="btn-green" style="width:100%;" onclick="orderAgain('${res.id}')">↻ Order again</button>`:''}
+        ${declinedLine(res)}
         ${cancelButton('order',res)}
       </div>`;
     }).join('')}`:`
@@ -2143,7 +2378,11 @@ function renderOrders(){
         <div class="li"><span>${I.clock} Time</span><strong style="color:var(--text);">${esc(bk.time)}</strong></div>
         ${bk.address?`<div class="li"><span>${I.pin} Address</span><strong style="color:var(--text);text-align:right;">${esc(bk.address)}</strong></div>`:''}
       </div>
-      <div class="code-box"><div><span style="font-size:9px;font-weight:700;color:var(--blue);display:block;text-transform:uppercase;">Show to provider</span><code>${esc(bk.code)}</code></div></div>`:''}
+      <div class="code-box"><div><span style="font-size:9px;font-weight:700;color:var(--blue);display:block;text-transform:uppercase;">Show to provider</span><code>${esc(bk.code)}</code></div></div>
+      ${contactRow(getBiz(bk.bizId)?.contact,getBiz(bk.bizId))}
+      ${['Requested','Scheduled'].includes(bk.status)?`<button class="btn-ghost" style="width:100%;" onclick="reschedule('${bk.id}')">🕒 Change date or time</button>`:''}`:''}
+      ${bk.newDate?`<p style="font-size:11px;font-weight:700;color:var(--amber);margin:8px 0 0;">Waiting for the provider to accept ${esc(bk.newDate)} ${esc(bk.newTime)}</p>`:''}
+      ${declinedLine(bk)}
       ${cancelButton('booking',bk)}
     </div>`).join('')}`}
   </div>`;
@@ -2175,6 +2414,7 @@ function renderCustProfile(){
       <div class="catalog-row"><span class="small-muted">Email</span><span style="color:var(--text);font-weight:700;">${esc(p.email)}</span></div>
       <div class="catalog-row"><span class="small-muted">Mobile</span><span style="color:var(--text);font-weight:700;">${esc(p.mobile||'—')}</span></div>
     </div>
+    ${addressPanel()}${profileButtons()}
     ${settingsPanel()}${pushButton()}${installAppButton()}
     <button class="btn-ghost" style="width:100%;color:var(--rose);background:rgba(244,63,94,0.1);" onclick="logout()">Log Out</button>
   </div>`;
@@ -2230,6 +2470,7 @@ function renderOwnerDashboard(ob,myBiz,s){
   const fresh=myRes.filter(r=>r.status==='Pending').length+myBook.filter(b=>b.status==='Requested').length;
   const low=myBiz.flatMap(b=>b.items.filter(i=>i.stock!=null&&i.stock<=5).map(i=>({...i,biz:b})));
   if(!myBiz.length)return`<div class="section"><div class="empty-state">No businesses yet.<br><button onclick="st.oTab='businesses';st.oShowAddBiz=true;render()" style="color:var(--accent);font-weight:800;font-size:12px;margin-top:8px;">${I.plus} Register your first business</button></div></div>`;
+  if(st.oShowReviews)return renderOwnerReviews(myBiz);
   return`<div class="section">
     <div class="grid2" style="margin-bottom:16px;">
       <div class="stat-card"><span class="lbl">Today's Sales</span><span class="val" style="color:var(--accent);">₹${todaySales}</span></div>
@@ -2239,6 +2480,7 @@ function renderOwnerDashboard(ob,myBiz,s){
     </div>
     ${myBiz.map(approvalBanner).join('')}
     ${myBiz.filter(b=>(b.approval||'approved')==='approved').map(b=>{prefetchCover(b);return`<button class="btn-ghost" style="width:100%;margin-bottom:10px;padding:13px;font-size:12px;" onclick="shareBusiness('${b.id}')">↗ Share ${myBiz.length>1?esc(b.name):'my shop'}</button>`;}).join('')}
+    <button class="btn-ghost" style="width:100%;margin-bottom:10px;padding:13px;font-size:12px;" onclick="st.oShowReviews=true;render()">★ Reviews (${myReviews(myBiz).length})</button>
     ${salesChart(myRes,myBook)}
     ${bestSellers(myRes,myBook)}
     <div class="panel" style="margin-bottom:0;">
@@ -2311,7 +2553,7 @@ function renderOwnerProducts(ob,myBiz,s){
             <div><p style="font-weight:800;color:var(--text);margin:0;">${esc(item.name)}</p>
             <span class="small-muted">${item.stock!=null?`Stock: ${item.stock}`:esc(item.duration||'')} ${item.photos&&item.photos.length>1?`• ${item.photos.length} photos`:''}</span></div>
           </div>
-          <div style="display:flex;align-items:center;gap:10px;"><span style="font-weight:800;color:var(--strong);">₹${item.price}</span>
+          <div style="display:flex;align-items:center;gap:10px;"><span style="font-weight:800;color:var(--strong);">${priceHtml(item)}</span>
             <button onclick="openEditItem('${item.id}')" style="padding:5px;border-radius:8px;background:rgba(var(--tint),0.8);color:var(--soft);">${I.edit}</button>
             <button onclick="delItem('${item.id}')" style="padding:5px;border-radius:8px;background:rgba(244,63,94,0.1);color:var(--rose);">${I.trash}</button>
           </div>
@@ -2432,6 +2674,8 @@ function renderOwnerOrderCard(res){
         <div class="order-detail-row"><span style="color:var(--muted);">${I.person} Name</span><strong style="color:var(--text);">${esc(res.customerName)}</strong></div>
         <div class="order-detail-row"><span style="color:var(--muted);">${I.phone} Phone</span><strong style="color:var(--text);">${esc(res.customerPhone||'—')}</strong></div>
         <div class="order-detail-row"><span style="color:var(--muted);">✉ Email</span><strong style="color:var(--text);word-break:break-all;">${esc(res.customerEmail)}</strong></div>
+        ${contactRow(res.deliveryAddress?.phone||res.customerPhone)}
+        ${declinedLine(res)}
       </div>
       <div style="background:rgba(var(--tint),.5);border-radius:10px;padding:10px;margin-bottom:10px;">
         <div style="font-size:9px;font-weight:800;color:${accent};text-transform:uppercase;margin-bottom:6px;">Items</div>
@@ -2454,7 +2698,7 @@ function renderOwnerOrderCard(res){
       <div onclick="event.stopPropagation()">
         ${res.status==='Pending'?`<div class="flex-gap">
           <button class="btn-green grow" onclick="updateResStatus('${res.id}','Preparing')">Accept</button>
-          <button class="btn-danger" onclick="updateResStatus('${res.id}','Cancelled')">Decline</button>
+          <button class="btn-danger" onclick="declineForm('order','${res.id}')">Decline</button>
         </div>`:''}
         ${res.status==='Preparing'&&!isDel?`<button class="btn-green" style="width:100%;" onclick="updateResStatus('${res.id}','Ready for Pickup')">Mark Ready for Pickup</button>`:''}
         ${res.status==='Preparing'&&isDel?`<button class="btn-green" style="width:100%;" onclick="updateResStatus('${res.id}','Out for Delivery')">Out for Delivery</button>`:''}
@@ -2465,7 +2709,7 @@ function renderOwnerOrderCard(res){
     `<div style="margin-top:10px;" onclick="event.stopPropagation()">
       ${res.status==='Pending'?`<div class="flex-gap">
         <button class="btn-green grow" style="padding:7px;font-size:10px;" onclick="updateResStatus('${res.id}','Preparing')">Accept</button>
-        <button class="btn-danger" style="padding:7px;font-size:10px;" onclick="updateResStatus('${res.id}','Cancelled')">Decline</button>
+        <button class="btn-danger" style="padding:7px;font-size:10px;" onclick="declineForm('order','${res.id}')">Decline</button>
       </div>`:''}
     </div>`}
   </div>`;
@@ -2530,6 +2774,7 @@ function renderOwnerBookCard(bk){
         <span style="color:var(--muted2);">${isExpanded?I.chevronD:I.chevron}</span>
       </div>
     </div>
+    ${rescheduleAsk(bk)}
     ${isExpanded?`
     <div style="margin-top:12px;border-top:1px solid var(--border);padding-top:12px;">
       <div style="background:rgba(var(--tint),.5);border-radius:10px;padding:10px;margin-bottom:10px;">
@@ -2540,13 +2785,15 @@ function renderOwnerBookCard(bk){
         <div class="order-detail-row"><span style="color:var(--muted);">${I.clock} Time</span><strong style="color:var(--text);">${esc(bk.time)}</strong></div>
         ${bk.address?`<div class="order-detail-row"><span style="color:var(--muted);">${I.pin} Address</span><strong style="color:var(--text);text-align:right;">${esc(bk.address)}</strong></div>`:''}
         <div class="order-detail-row" style="font-weight:800;"><span style="color:var(--text);">Fee</span><span style="color:var(--strong);">₹${bk.price}</span></div>
+        ${contactRow(bk.customerPhone)}
+        ${declinedLine(bk)}
       </div>
       ${bk.status!=='Cancelled'?`<button class="btn-ghost" style="width:100%;margin-bottom:10px;padding:11px;" onclick="event.stopPropagation();printInvoice('${bk.id}','booking')">${I.print} Print Bill</button>`:''}
       <button style="width:100%;margin-bottom:10px;font-size:11px;font-weight:700;color:var(--muted);" onclick="event.stopPropagation();sendReport('buyer','${bk.customerId}')">⚑ Report buyer</button>
       <div onclick="event.stopPropagation()">
         ${bk.status==='Requested'?`<div class="flex-gap">
           <button class="btn-green grow" onclick="updateBookStatus('${bk.id}','Scheduled')">Accept</button>
-          <button class="btn-danger" onclick="updateBookStatus('${bk.id}','Cancelled')">Decline</button>
+          <button class="btn-danger" onclick="declineForm('booking','${bk.id}')">Decline</button>
         </div>`:''}
         ${bk.status==='Scheduled'?renderBookGate(bk):''}
       </div>
@@ -2554,7 +2801,7 @@ function renderOwnerBookCard(bk){
     `<div style="margin-top:10px;" onclick="event.stopPropagation()">
       ${bk.status==='Requested'?`<div class="flex-gap">
         <button class="btn-green grow" style="padding:7px;font-size:10px;" onclick="updateBookStatus('${bk.id}','Scheduled')">Accept</button>
-        <button class="btn-danger" style="padding:7px;font-size:10px;" onclick="updateBookStatus('${bk.id}','Cancelled')">Decline</button>
+        <button class="btn-danger" style="padding:7px;font-size:10px;" onclick="declineForm('booking','${bk.id}')">Decline</button>
       </div>`:''}
     </div>`}
   </div>`;
@@ -2577,6 +2824,7 @@ function renderOwnerProfile(s,myBiz){
       <div class="catalog-row"><span class="small-muted">Email</span><span style="color:var(--text);font-weight:700;">${esc(p.email)}</span></div>
       <div class="catalog-row"><span class="small-muted">Mobile</span><span style="color:var(--text);font-weight:700;">${esc(p.mobile||'—')}</span></div>
     </div>
+    ${profileButtons()}
     ${settingsPanel()}${pushButton()}${installAppButton()}
     <button class="btn-ghost" style="width:100%;color:var(--rose);background:rgba(244,63,94,0.1);" onclick="logout()">Log Out</button>
   </div>`;
@@ -2697,12 +2945,15 @@ function renderModals(){
               ${SLOTS.map(t=>`<button onclick="st.cBookingDraft.time='${t}';render()" style="padding:8px 4px;border-radius:10px;font-size:10px;font-weight:700;text-align:center;border:1px solid ${d.time===t?HULU:'var(--chip)'};background:${d.time===t?HULU:'var(--card)'};color:${d.time===t?'#000':'var(--soft)'};">${t}</button>`).join('')}
             </div>
           </div>
+          ${addressPicker('booking')}
           <div class="field"><label class="flbl">Address where the service is needed *</label><textarea class="form-input" data-f="bk-address" rows="2" placeholder="House, street, landmark" oninput="st.cBookingDraft.address=this.value">${esc(d.address)}</textarea></div>
-          <button class="btn-green" style="width:100%;" onclick="confirmBooking()">Request Appointment — ₹${svc.price}</button>
+          <button class="btn-green" style="width:100%;" onclick="confirmBooking()">Request Appointment — ₹${priceOf(svc)}</button>
         </div>
       </div>`;
     }
   }
+
+  if(st.showForm&&st.form)html+=formHtml();
 
   /* ── ADD BUSINESS ── */
   if(st.oShowAddBiz){
@@ -2844,6 +3095,7 @@ function renderModals(){
           <div><label class="flbl">Price (₹) *</label><input type="number" class="form-input" data-f="ni-price" placeholder="0" value="${esc(ni.price)}" oninput="st.newItem.price=this.value"></div>
           <div><label class="flbl">${ni.type==='product'?'Stock Qty':'Duration'}</label><input class="form-input" data-f="ni-detail" placeholder="${ni.type==='product'?'20':'45 mins'}" value="${esc(ni.detail)}" oninput="st.newItem.detail=this.value"></div>
         </div>
+        <div class="field"><label class="flbl">Offer price (₹, optional)</label><input type="number" class="form-input" data-f="ni-offer" placeholder="Leave empty for no offer" value="${esc(ni.offer||'')}" oninput="st.newItem.offer=this.value"></div>
         ${ni.type==='product'?`<div class="field"><label class="flbl">Fallback Icon (if no photo)</label>
           <select class="form-input" onchange="st.newItem.emoji=this.value">
             ${EMOJIS.map(([v,l])=>`<option value="${v}" ${ni.emoji===v?'selected':''}>${l}</option>`).join('')}
@@ -2866,6 +3118,7 @@ async function loadCloudData(){
     if(seq!==_loadSeq)return; // a newer load has started
     db.businesses=d.businesses;db.reservations=d.reservations;
     db.bookings=d.bookings;db.reviews=d.reviews;db.notifications=d.notifications;
+    db.addresses=d.addresses||[];db.stockAlerts=d.stockAlerts||[];
     st.categories=d.categories;
     // Drop cart entries for products that no longer exist.
     const cart=sessions.customer?.cart||{};
