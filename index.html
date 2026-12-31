@@ -110,6 +110,23 @@ try{applyTheme(JSON.parse(localStorage.getItem('sorted.theme'))||'dark');}catch(
   .item-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
   .item-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:10px;display:flex;flex-direction:column;justify-content:space-between;}
   .item-card.hl{border-color:var(--accent);}
+  .tile-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;}
+  .tile{background:var(--card);border:1px solid var(--border);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;cursor:pointer;}
+  .tile.hl{border-color:var(--accent);}
+  .tile-img{aspect-ratio:1.15/1;background:var(--chip);position:relative;display:flex;align-items:center;justify-content:center;font-size:34px;overflow:hidden;}
+  .tile-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
+  .tile-heart{position:absolute;top:6px;right:6px;width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;}
+  .tile-stars{position:absolute;left:6px;bottom:6px;background:rgba(0,0,0,0.6);color:#fff;border-radius:6px;padding:2px 6px;font-size:10px;font-weight:800;}
+  .tile-body{padding:7px 8px 8px;display:flex;flex-direction:column;gap:2px;flex:1;}
+  .tile h4{font-size:12px;font-weight:800;margin:0;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .tile p{font-size:10px;margin:0;color:var(--muted2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .tile-price{font-size:10px;color:var(--muted2);white-space:nowrap;overflow:hidden;}
+  .tile-price b{font-size:14px;color:var(--accent);}
+  .tile-price em{font-style:normal;font-weight:900;color:var(--amber);}
+  .tile-act{margin-top:auto;padding-top:5px;}
+  .tile-act>button{width:100%;height:32px;}
+  .tile-btn{border-radius:9px;background:var(--green);color:#000;font-size:11px;font-weight:800;}
+  .tile-act .qty-box{height:32px;}
   /* Square item image */
   .item-img{width:100%;aspect-ratio:1/1;border-radius:10px;overflow:hidden;background:var(--chip);margin-bottom:8px;display:flex;align-items:center;justify-content:center;font-size:28px;position:relative;}
   .item-img img{width:100%;height:100%;object-fit:cover;}
@@ -1886,6 +1903,39 @@ window.galTouchEnd=(itemId,total,ev)=>{
 };
 
 // Renders item primary image (first photo = square, or emoji) — with swipeable gallery
+function toggleItemFav(bizId,id){
+  if(!requireCustomerLogin())return;
+  const s=cSession();
+  if(isFav(id)){s.favorites=s.favorites.filter(f=>f.id!==id);toast('Removed from favorites','info');}
+  else{s.favorites.push({id,bizId});toast('Added to favorites');}
+  render();
+}
+function tileQty(bizId,id,delta,max){if(requireCustomerLogin())qtyChange(bizId,id,delta,max);}
+// Compact two-per-row tile for a product or service.
+function itemTile(b,item,showShop){
+  const product=b.type==='products';
+  const qty=cSession()?.cart?.[b.id]?.[item.id]||0;
+  const reviews=db.reviews[item.id]||[];
+  const stars=reviews.length?(reviews.reduce((t,r)=>t+r.rating,0)/reviews.length).toFixed(1):'';
+  const off=item.offerPrice!=null&&item.price>0?Math.round((item.price-item.offerPrice)*100/item.price):0;
+  const photo=item.photos&&item.photos[0];
+  const max=item.stock??999;
+  const action=!product?`<button class="tile-btn" onclick="bookService('${b.id}','${item.id}')">Book</button>`
+    :item.stock===0&&!qty?stockAlertButton(item)
+    :qty?`<div class="qty-box" style="justify-content:space-between;width:100%;"><button aria-label="Less" onclick="tileQty('${b.id}','${item.id}',-1,${max})">${I.minus}</button><span>${qty}</span><button aria-label="More" onclick="tileQty('${b.id}','${item.id}',1,${max})">${I.plus}</button></div>`
+    :`<button class="tile-btn" onclick="tileQty('${b.id}','${item.id}',1,${max})">Add</button>`;
+  return`<div class="tile ${st.cHighlight===item.id?'hl':''}" onclick="st.cBizId='${b.id}';st.cTab='home';openItemDetail('${b.id}','${item.id}')">
+    <div class="tile-img">${photo?`<img src="${esc(photo)}" alt="">`:`<span>${esc(item.emoji||item.image||'📦')}</span>`}
+      <button class="tile-heart" aria-label="${isFav(item.id)?'Unsave item':'Save item'}" onclick="event.stopPropagation();toggleItemFav('${b.id}','${item.id}')" style="color:${isFav(item.id)?'#fb7185':'#fff'};">${isFav(item.id)?I.heartF:I.heart}</button>
+      ${stars?`<span class="tile-stars">★ ${stars}</span>`:''}</div>
+    <div class="tile-body">
+      <h4>${esc(item.name)}</h4>
+      <div class="tile-price"><b>₹${priceOf(item)}</b>${off>0?` <s>₹${item.price}</s> <em>${off}% off</em>`:''}</div>
+      ${showShop?`<p>${esc(b.name)}</p>`:''}${!product?`<p>${esc(item.duration||'45 mins')}</p>`:''}
+      <div class="tile-act" onclick="event.stopPropagation()">${action}</div>
+    </div>
+  </div>`;
+}
 function itemImgHtml(item,clickable){
   const photos=item.photos&&item.photos.length?item.photos:[];
   const hasPhoto=photos.length>0;
@@ -2166,38 +2216,7 @@ function renderBizProfile(){
     <div class="section">
       ${contactRow(b.contact,b)}
       <div class="section-title" style="margin-top:0;">${b.type==='products'?'Products':'Services'}</div>
-      ${b.type==='products'?`
-      <div class="item-grid">${b.items.length?b.items.map(item=>{
-        const qty=busCart[item.id]||0;
-        return`<div class="item-card ${st.cHighlight===item.id?'hl':''}" style="cursor:pointer;" onclick="openItemDetail('${b.id}','${item.id}')">
-          <div>${itemImgHtml(item,true)}
-          <h4>${esc(item.name)}</h4><span class="price">${priceHtml(item)}</span></div>
-          <div class="item-foot" onclick="event.stopPropagation()"><span class="stock-txt">Stock:${item.stock}</span>
-            ${item.stock===0&&!qty?stockAlertButton(item):s?`<div class="qty-box">
-              <button onclick="qtyChange('${b.id}','${item.id}',-1,${item.stock??999})">${I.minus}</button>
-              <span>${qty}</span>
-              <button onclick="qtyChange('${b.id}','${item.id}',1,${item.stock??999})">${I.plus}</button>
-            </div>`:`<span class="small-muted">Log in</span>`}
-          </div>
-        </div>`;
-      }).join(''):`<div class="empty-state" style="padding:30px;grid-column:span 2;font-size:11px;">No products listed yet.</div>`}</div>`:`
-      <div>${b.items.length?b.items.map(item=>{
-        const photos=item.photos&&item.photos.length?item.photos:[];
-        return`<div class="svc-card ${st.cHighlight===item.id?'hl':''}" style="cursor:pointer;" onclick="openItemDetail('${b.id}','${item.id}')">
-          ${photos.length?`<div class="svc-thumb-mini"
-            ontouchstart="galTouchStart('svc_${item.id}',event)"
-            ontouchend="galTouchEnd('svc_${item.id}',${photos.length},event)"
-            onclick="event.stopPropagation()">
-            ${(()=>{const si=_galleryIdx['svc_'+item.id]||0;const ph=photos[si];return`<img src="${esc(ph)}" style="width:100%;height:100%;object-fit:cover;" onclick="event.stopPropagation();openLightbox(${JSON.stringify(photos).replace(/"/g,'&quot;')},${si})">
-            ${photos.length>1?`<div style="position:absolute;bottom:3px;right:3px;background:rgba(0,0,0,0.7);border-radius:4px;padding:1px 4px;font-size:8px;font-weight:700;color:var(--strong);">${si+1}/${photos.length}</div>
-            <button onclick="itemGalleryPrev('svc_${item.id}',${photos.length},event)" style="position:absolute;left:1px;top:50%;transform:translateY(-50%);background:rgba(0,0,0,0.55);border-radius:50%;width:16px;height:16px;display:flex;align-items:center;justify-content:center;color:var(--strong);font-size:10px;">‹</button>
-            <button onclick="itemGalleryNext('svc_${item.id}',${photos.length},event)" style="position:absolute;right:1px;top:50%;transform:translateY(-50%);background:rgba(0,0,0,0.55);border-radius:50%;width:16px;height:16px;display:flex;align-items:center;justify-content:center;color:var(--strong);font-size:10px;">›</button>`:''}`;})()} 
-          </div>`:``}
-          <div style="flex:1;min-width:0;"><h4>${esc(item.name)}</h4><p>${esc(item.desc||'Professional service')}</p>
-          <div class="svc-meta"><span class="dur-pill">${esc(item.duration||'45 mins')}</span><span class="svc-price">${priceHtml(item)}</span></div></div>
-          ${s?`<button style="padding:9px 14px;border-radius:10px;background:var(--green);color:#000;font-size:11px;font-weight:800;flex-shrink:0;" onclick="event.stopPropagation();bookService('${b.id}','${item.id}')">Book</button>`:`<span class="small-muted" style="font-size:10px;">Log in</span>`}
-        </div>`;
-      }).join(''):`<div class="empty-state" style="padding:30px;font-size:11px;">No services listed yet.</div>`}</div>`}
+      <div class="tile-grid">${b.items.length?b.items.map(item=>itemTile(b,item)).join(''):`<div class="empty-state" style="padding:30px;grid-column:span 2;font-size:11px;">No ${b.type} listed yet.</div>`}</div>
     </div>
     ${b.type==='products'&&Object.keys(busCart).length>0?`
     <div class="sticky-cart">
@@ -2319,8 +2338,8 @@ function renderSearch(){
     </div>
     ${!q?`<div class="empty-state">Type to search.</div>`:''}
     ${bizsMatch.length?`<div class="section-title">Businesses</div>${bizsMatch.map(b=>`<div class="biz-row" onclick="st.cBizId='${b.id}';st.cTab='home';render()"><div class="thumb">${thumbImgHtml(b)}</div><div class="info"><h4>${esc(b.name)}</h4><p class="sub">${esc(b.category)}</p></div>${I.chevron}</div>`).join('')}`:''}
-    ${prodsMatch.length?`<div class="section-title">Products</div>${prodsMatch.map(p=>{const ph=p.photos&&p.photos.length?p.photos[0]:null;return`<div class="biz-row" onclick="st.cBizId='${p.biz.id}';st.cHighlight='${p.id}';st.cTab='home';render()"><span style="font-size:18px;">${ph?`<img src="${esc(ph)}" style="width:32px;height:32px;object-fit:cover;border-radius:6px;">`:esc(p.emoji||p.image||'📦')}</span><div class="info"><h4>${esc(p.name)}</h4><p class="sub">at <strong>${esc(p.biz.name)}</strong></p></div><span style="font-weight:800;color:var(--accent);font-size:12px;">${priceHtml(p)}</span></div>`;}).join('')}`:''}
-    ${svcsMatch.length?`<div class="section-title">Services</div>${svcsMatch.map(s=>`<div class="biz-row" onclick="st.cBizId='${s.biz.id}';st.cHighlight='${s.id}';st.cTab='home';render()"><span style="font-size:18px;">⚡</span><div class="info"><h4>${esc(s.name)}</h4><p class="sub">by <strong>${esc(s.biz.name)}</strong></p></div><span style="font-weight:800;color:var(--accent);font-size:12px;">${priceHtml(s)}</span></div>`).join('')}`:''}
+    ${prodsMatch.length?`<div class="section-title">Products</div><div class="tile-grid">${prodsMatch.map(p=>itemTile(p.biz,p,true)).join('')}</div>`:''}
+    ${svcsMatch.length?`<div class="section-title">Services</div><div class="tile-grid">${svcsMatch.map(x=>itemTile(x.biz,x,true)).join('')}</div>`:''}
     ${q&&!bizsMatch.length&&!prodsMatch.length&&!svcsMatch.length?`<div class="empty-state">No results for "${esc(q)}"</div>`:''}
   </div>`;
 }
@@ -2439,10 +2458,12 @@ function renderOrders(){
 
 function renderFavs(){
   const s=cSession();const favs=s?.favorites||[];
+  const items=favs.filter(f=>f.bizId).map(f=>{const b=customerVisibleBusinesses().find(x=>x.id===f.bizId)||getBiz(f.bizId);const i=b?.items.find(x=>x.id===f.id);return i?[b,i]:null;}).filter(x=>x&&x[0].approval==='approved');
   return`<div class="section">
     <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;"><button class="x-btn" aria-label="Back to profile" onclick="st.cTab='profile';render()">${I.back}</button><h2 style="font-size:18px;font-weight:900;color:var(--strong);margin:0;">Saved</h2></div>
     ${!favs.length?`<div class="empty-state">${I.heart}<br><br>Nothing saved yet.</div>`:''}
     ${favs.map(fav=>{const b=getBiz(fav.id);if(!b)return'';return`<div class="biz-row" onclick="st.cBizId='${fav.id}';render()"><div class="thumb">${thumbImgHtml(b)}</div><div class="info"><h4>${esc(fav.name)}</h4><p class="sub">${esc(b.category)}</p></div>${I.chevron}</div>`;}).join('')}
+    ${items.length?`<div class="section-title">Items</div><div class="tile-grid">${items.map(([b,i])=>itemTile(b,i,true)).join('')}</div>`:''}
   </div>`;
 }
 
