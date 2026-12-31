@@ -335,7 +335,7 @@ void main() {
     app.showServices = true;
     app.changed();
     await tap(t, tab('Orders'));
-    await tap(t, find.text('Services'));
+    await tap(t, find.textContaining('Services'));
     expect(find.textContaining('time to be confirmed (prefers Afternoon)'), findsOneWidget);
     await tap(t, find.text('Accept'));
     await tap(t, find.text('Choose time'));
