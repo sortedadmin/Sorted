@@ -326,9 +326,9 @@ async function load(){
   const reviewMap={};
   reviews.forEach(r=>(reviewMap[r.item_id||r.business_id]??=[]).push({id:r.id,customerName:r.customer_name,rating:r.rating,comment:r.comment,reply:r.reply||''}));
   return {
-    businesses:biz.map(b=>({id:b.id,ownerEmail:u&&b.owner_id===u.id?u.email:'',name:b.name,description:b.description,type:b.type,category:b.category,rating:Number(b.rating),reviewsCount:b.reviews_count,distance:b.distance,status:b.status,state:b.state,district:b.district,locality:b.locality,address:b.address,contact:b.contact,hours:b.hours,premium:b.premium,deliveryEnabled:b.delivery_enabled,deliveryFee:Number(b.delivery_fee),coverImage:b.cover_image,coverEmoji:b.cover_emoji,ownerId:b.owner_id,approval:b.approval||'approved',reviewNote:b.review_note||'',lat:b.lat,lng:b.lng,mapUrl:b.map_url||'',items:items.filter(i=>i.business_id===b.id).map(toItem)})),
+    businesses:biz.map(b=>({id:b.id,ownerEmail:u&&b.owner_id===u.id?u.email:'',name:b.name,description:b.description,type:b.type,category:b.category,rating:Number(b.rating),reviewsCount:b.reviews_count,distance:b.distance,status:b.status,state:b.state,district:b.district,locality:b.locality,address:b.address,contact:b.contact,hours:b.hours,premium:b.premium,deliveryEnabled:b.delivery_enabled,deliveryFee:Number(b.delivery_fee),coverImage:b.cover_image,coverEmoji:b.cover_emoji,ownerId:b.owner_id,approval:b.approval||'approved',reviewNote:b.review_note||'',lat:b.lat,lng:b.lng,mapUrl:b.map_url||'',dailyLimit:b.daily_limit||1,items:items.filter(i=>i.business_id===b.id).map(toItem)})),
     reservations:orders.map(r=>({...common(r),code:codeOf[r.id]||'',items:r.items,subtotal:Number(r.subtotal),deliveryFee:Number(r.delivery_fee),total:Number(r.total),fulfillment:r.fulfillment,deliveryAddress:r.delivery_address,declineReason:r.decline_reason||''})),
-    bookings:bookings.map(r=>({...common(r),code:codeOf[r.id]||'',svcId:r.service_id,svcName:r.service_name,price:Number(r.price),duration:r.duration,date:r.date,time:r.time,address:r.address||'',declineReason:r.decline_reason||'',newDate:r.new_date||'',newTime:r.new_time||''})),
+    bookings:bookings.map(r=>({...common(r),code:codeOf[r.id]||'',svcId:r.service_id,svcName:r.service_name,price:Number(r.price),duration:r.duration,date:r.date,time:r.time,address:r.address||'',declineReason:r.decline_reason||'',newDate:r.new_date||'',newTime:r.new_time||'',preference:r.preference||'',timeBySeller:!!r.time_by_seller})),
     reviews:reviewMap,
     addresses,stockAlerts:alerts.map(a=>a.item_id),
     notifications:u?{[u.email]:notifs.map(n=>({id:n.id,title:n.title,message:n.message,link:n.link,read:n.read,timestamp:Date.parse(n.created_at)}))}:{},
@@ -338,7 +338,7 @@ async function load(){
 
 async function saveBiz(b,isNew){
   b.coverImage=await upload(b.coverImage);
-  const row={name:b.name,description:b.description||'',type:b.type,category:b.category,distance:b.distance,status:b.status,state:b.state||'Odisha',district:b.district||'',locality:b.locality||'',address:b.address||'',contact:b.contact||'',hours:b.hours||'',delivery_enabled:!!b.deliveryEnabled,delivery_fee:b.deliveryFee||0,cover_image:b.coverImage,cover_emoji:b.coverEmoji||'🏪',lat:b.lat??null,lng:b.lng??null,map_url:b.mapUrl||null};
+  const row={name:b.name,description:b.description||'',type:b.type,category:b.category,distance:b.distance,status:b.status,state:b.state||'Odisha',district:b.district||'',locality:b.locality||'',address:b.address||'',contact:b.contact||'',hours:b.hours||'',delivery_enabled:!!b.deliveryEnabled,delivery_fee:b.deliveryFee||0,cover_image:b.coverImage,cover_emoji:b.coverEmoji||'🏪',lat:b.lat??null,lng:b.lng??null,map_url:b.mapUrl||null,daily_limit:b.dailyLimit||1};
   if(isNew){ const u=await currentUser(); changed(await sb.from('businesses').insert({id:b.id,owner_id:u.id,...row}).select('id')); }
   else changed(await sb.from('businesses').update(row).eq('id',b.id).select('id'));
 }
@@ -374,7 +374,10 @@ window.api={
   findByCode:async(code)=>ok(await sb.rpc('find_by_code',{p_code:code})),
   placeOrder:async(biz,cart,fulfillment,address)=>ok(await sb.rpc('place_order',{p_business:biz,p_cart:cart,p_fulfillment:fulfillment,p_address:address})),
   setOrderStatus:async(id,status,code)=>ok(await sb.rpc('set_order_status',{p_id:id,p_status:status,p_code:code||null})),
-  createBooking:async(biz,svc,date,time,address)=>ok(await sb.rpc('create_booking',{p_business:biz,p_service:svc,p_date:date,p_time:time,p_address:address})),
+  createBooking:async(biz,svc,date,preference,address)=>ok(await sb.rpc('create_booking',{p_business:biz,p_service:svc,p_date:date,p_preference:preference,p_address:address})),
+  fullDays:async(biz)=>ok(await sb.rpc('full_days',{p_business:biz})),
+  acceptBooking:async(id,time)=>ok(await sb.rpc('accept_booking',{p_id:id,p_time:time})),
+  declineTime:async(id)=>ok(await sb.rpc('decline_time',{p_id:id})),
   cancelOrder:async(id)=>ok(await sb.rpc('cancel_my_order',{p_id:id})),
   cancelBooking:async(id)=>ok(await sb.rpc('cancel_my_booking',{p_id:id})),
   savePush:async(s)=>ok(await sb.rpc('save_push_subscription',{p_endpoint:s.endpoint,p_p256dh:s.keys.p256dh,p_auth:s.keys.auth})),
@@ -383,8 +386,8 @@ window.api={
   submitReview:async(biz,item,rating,comment)=>ok(await sb.rpc('submit_review',{p_business:biz,p_item:item,p_rating:rating,p_comment:comment})),
   decline:async(kind,id,reason)=>ok(await sb.rpc('decline',{p_kind:kind,p_id:id,p_reason:reason})),
   replyReview:async(id,reply)=>ok(await sb.rpc('reply_review',{p_id:id,p_reply:reply})),
-  requestReschedule:async(id,date,time)=>ok(await sb.rpc('request_reschedule',{p_id:id,p_date:date,p_time:time})),
-  answerReschedule:async(id,accept)=>ok(await sb.rpc('answer_reschedule',{p_id:id,p_accept:accept})),
+  requestReschedule:async(id,date,preference)=>ok(await sb.rpc('request_reschedule',{p_id:id,p_date:date,p_preference:preference})),
+  answerReschedule:async(id,accept,time)=>ok(await sb.rpc('answer_reschedule',{p_id:id,p_accept:accept,p_time:time||null})),
   saveAddress:async(id,row)=>id?changed(await sb.from('addresses').update(row).eq('id',id).select('id')):changed(await sb.from('addresses').insert(row).select('id')),
   deleteAddress:async(id)=>changed(await sb.from('addresses').delete().eq('id',id).select('id')),
   setStockAlert:async(itemId,on)=>ok(on?await sb.from('stock_alerts').upsert({item_id:itemId},{onConflict:'user_id,item_id',ignoreDuplicates:true}):await sb.from('stock_alerts').delete().eq('item_id',itemId)),
@@ -478,7 +481,13 @@ const st={
 };
 
 const HULU='#1CE783';
-const SLOTS=['09:00 AM','10:30 AM','11:30 AM','01:00 PM','03:30 PM','05:00 PM'];
+const PREFS=['Any time','Morning','Afternoon','Evening'];
+// The arrival time once the provider has sent it; until then what the buyer asked for.
+const timeText=k=>k.time||('To be confirmed'+(k.preference?' (prefers '+k.preference+')':''));
+const whenText=k=>k.time?k.date+' at '+k.time:k.date+' · time to be confirmed'+(k.preference?' (prefers '+k.preference+')':'');
+// '14:30' from a time box becomes '02:30 PM', the way it is stored.
+function slotText(v){const x=/^(\d{1,2}):(\d{2})/.exec(v||'');if(!x)return'';const h=Number(x[1]);return`${String(h%12||12).padStart(2,'0')}:${x[2]} ${h<12?'AM':'PM'}`;}
+function slotValue(t){const m=/^(\d\d):(\d\d) (AM|PM)$/.exec(t||'');return m?`${String(Number(m[1])%12+(m[3]==='PM'?12:0)).padStart(2,'0')}:${m[2]}`:'';}
 const LOCS=['Bhubaneswar, Odisha','Janpath Road, Bhubaneswar','Saheed Nagar, Bhubaneswar','Patia Square, Bhubaneswar','Jayadev Vihar, Bhubaneswar'];
 // Odisha district directory. Locality suggestions are editable: merchants can enter
 // any neighbourhood, town, block, village or market not shown in the suggestions.
@@ -1135,6 +1144,12 @@ function useHere(key){
     e=>{f.locating=false;toast(e.code===1?'Allow location for this site and try again':'Could not find your location. Step outside and try again.','error');},
     {enableHighAccuracy:true,timeout:25000});
 }
+function badLimit(f){
+  if(f.type!=='services')return false;
+  const n=Number(f.dailyLimit??1);
+  if(Number.isInteger(n)&&n>=1&&n<=100)return false;
+  toast('Bookings per day must be 1 to 100','error');return true;
+}
 function badLink(f){
   if(f.typed&&!f.mapUrl&&f.lat==null){toast('That is not a Google Maps link','error');return true;}
   return false;
@@ -1171,6 +1186,7 @@ function formHtml(){
   return`<div class="overlay bottom"><div class="drawer-box">
     <div class="modal-head"><h3>${esc(f.title)}</h3><button class="x-btn" onclick="closeForm()">${I.x}</button></div>
     ${f.quick?`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">${f.quick.map((q,i)=>`<button onclick="formQuick(${i})" style="padding:7px 10px;border-radius:999px;background:var(--chip);font-size:11px;font-weight:700;color:var(--soft);">${esc(q)}</button>`).join('')}</div>`:''}
+    ${f.note?`<p class="small-muted" style="margin:0 0 10px;">${esc(f.note)}</p>`:''}
     ${f.fields.map(x=>`<div class="field"><label class="flbl">${esc(x.label)}</label>${x.options?`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">${x.options.map((o,i)=>`<button onclick="formChip('${x.key}',${i})" style="padding:8px 4px;border-radius:10px;font-size:10px;font-weight:700;border:1px solid ${f.vals[x.key]===o?HULU:'var(--chip)'};background:${f.vals[x.key]===o?HULU:'var(--card)'};color:${f.vals[x.key]===o?'#000':'var(--soft)'};">${o}</button>`).join('')}</div>`
       :x.type==='textarea'?`<textarea class="form-input" rows="2" data-f="form-${x.key}" maxlength="${x.max||400}" oninput="st.form.vals.${x.key}=this.value">${esc(f.vals[x.key])}</textarea>`
       :`<input class="form-input" type="${x.type||'text'}" data-f="form-${x.key}" maxlength="${x.max||60}" ${x.min?`min="${x.min}"`:''} value="${esc(f.vals[x.key])}" oninput="st.form.vals.${x.key}=this.value">`}</div>`).join('')}
@@ -1266,26 +1282,52 @@ function orderAgain(id){
   cSession().cart[b.id]=cart;st.cTab='cart';st.cBizId=null;
   toast(missing?'Added to cart. Some items are short or gone.':'Added to cart');
 }
-function reschedule(id){
+async function reschedule(id){
   const k=db.bookings.find(b=>b.id===id);if(!k)return;
+  let full=[];try{full=await window.api.fullDays(k.bizId)||[];}catch(e){console.warn(e);}
   const today=localDate(new Date());
-  openForm({title:'Choose a new time',yes:'Ask for this time',fields:[
-    {key:'date',label:'Date',type:'date',min:today,value:k.date<today?today:k.date},
-    {key:'time',label:'Time slot',options:SLOTS,value:SLOTS.includes(k.time)?k.time:'10:30 AM'}],
+  openForm({title:'Choose another day',yes:'Ask for this day',
+    note:full.length?'Fully booked: '+full.slice(0,8).join(', '):'The provider will send you the arrival time.',
+    fields:[{key:'date',label:'Date',type:'date',min:today,value:''},{key:'pref',label:'When do you prefer?',options:PREFS,value:'Any time'}],
     submit:async v=>{
-      const ok=await cloud(()=>window.api.requestReschedule(id,v.date,v.time));
-      if(ok)toast('Sent. The provider has to accept it.');
+      if(!v.date){toast('Choose a date','error');return false;}
+      const ok=await cloud(()=>window.api.requestReschedule(id,v.date,v.pref==='Any time'?null:v.pref));
+      if(ok)toast(k.status==='Requested'?'Date changed':'Sent. The provider has to accept it.');
       return ok;
     }});
 }
-function answerReschedule(id,accept){
-  cloud(async()=>{await window.api.answerReschedule(id,accept);toast(accept?'New time accepted':'Kept the old time');});
+// The provider's side: that day's other bookings, then the arrival time.
+function arrivalForm(id,newDate){
+  const k=db.bookings.find(b=>b.id===id);if(!k)return;
+  const date=newDate?k.newDate:k.date,pref=newDate?k.newTime:k.preference;
+  const others=db.bookings.filter(o=>o.bizId===k.bizId&&o.id!==k.id&&o.date===date&&o.status==='Scheduled');
+  openForm({title:'Arrival time',yes:'Send to buyer',
+    note:`${date}${pref?' · buyer prefers '+pref:''}. ${others.length?'Already booked that day: '+others.map(o=>`${o.time} ${o.svcName} (${o.customerName})`).join(', '):'No other bookings that day.'}`,
+    fields:[{key:'time',label:'I will arrive at',type:'time',value:newDate?'':slotValue(k.time)}],
+    submit:async v=>{
+      const time=slotText(v.time);
+      if(!time){toast('Choose an arrival time','error');return false;}
+      const ok=await cloud(()=>newDate?window.api.answerReschedule(id,true,time):window.api.acceptBooking(id,time));
+      if(ok)toast(newDate?'New date accepted':k.status==='Requested'?'Booking accepted':'Arrival time changed');
+      return ok;
+    }});
+}
+function keepOldDate(id){cloud(async()=>{await window.api.answerReschedule(id,false);toast('Kept the old date');});}
+function timeDoesNotSuit(id){
+  const k=db.bookings.find(b=>b.id===id);
+  if(!k||!window.confirm(`Cancel this booking because ${k.time} does not suit you?`))return;
+  cloud(async()=>{await window.api.declineTime(id);toast('Booking cancelled','info');});
+}
+// Offered until the appointment, for a time the provider chose.
+function timeButton(bk){
+  if(bk.status!=='Scheduled'||!bk.timeBySeller||new Date(bk.date+'T'+slotValue(bk.time))<=new Date())return'';
+  return`<button class="btn-ghost" style="width:100%;margin-bottom:8px;color:var(--rose);" onclick="timeDoesNotSuit('${bk.id}')">This time doesn't suit me</button>`;
 }
 function rescheduleAsk(bk){
   if(!bk.newDate)return'';
   return`<div onclick="event.stopPropagation()" style="margin-top:10px;padding:10px;border-radius:10px;border:1px solid var(--amber);">
     <p style="font-size:11px;font-weight:800;color:var(--text);margin:0 0 8px;">🕒 Buyer asks for ${esc(bk.newDate)} ${esc(bk.newTime)}</p>
-    <div class="flex-gap"><button class="btn-green grow" onclick="answerReschedule('${bk.id}',true)">Accept new time</button><button class="btn-ghost" onclick="answerReschedule('${bk.id}',false)">Keep old time</button></div></div>`;
+    <div class="flex-gap"><button class="btn-green grow" onclick="arrivalForm('${bk.id}',true)">Accept new date</button><button class="btn-ghost" onclick="keepOldDate('${bk.id}')">Keep old date</button></div></div>`;
 }
 const declinedLine=r=>r.declineReason?`<p style="font-size:11px;font-weight:700;color:var(--rose);margin:8px 0 0;">Declined: ${esc(r.declineReason)}</p>`:'';
 
@@ -1328,7 +1370,10 @@ function renderOwnerReviews(myBiz){
 
 function friendlyCloudError(err){
   const c=(err&&err.code)||'',m=(err&&err.message)||'';
-  if(m.includes('SAME_SLOT'))return'That is already the booked time.';
+  if(m.includes('SAME_SLOT'))return'That is already the booked date.';
+  if(m.includes('DAY_FULL'))return'That day is fully booked. Pick another date.';
+  if(m.includes('ALREADY_ASKED'))return'You have already asked for this service that day.';
+  if(m.includes('TIME_REQUIRED'))return'Choose an arrival time.';
   if(m.includes('BAD_STATUS'))return'This has already changed. Refresh and try again.';
   if(m.includes('items_offer_price_check'))return'The offer price must be lower than the price.';
   if(m==='TOO_LATE')return'It is too late to cancel this now.';
@@ -1458,21 +1503,28 @@ async function placeOrder(bizId){
   return{ok:true};
 }
 
+// Full days come from the server; the form starts on the first free one.
+async function loadFullDays(d){
+  try{d.full=await window.api.fullDays(d.bizId)||[];}catch(e){console.warn(e);return;}
+  for(let n=0;n<90&&d.full.includes(d.date);n++){const x=new Date(d.date+'T00:00');x.setDate(x.getDate()+1);d.date=localDate(x);}
+  if(st.cBookingDraft===d)render();
+}
 function bookService(bizId,itemId){
   if(!requireCustomerLogin())return;
   if(getBiz(bizId)?.status!=='Open'){toast('This provider is closed right now','warning');return;}
   const tmr=new Date();tmr.setDate(tmr.getDate()+1);
   const last=db.bookings.filter(b=>b.customerEmail===cSession()?.user.email&&b.address).sort((a,b)=>b.timestamp-a.timestamp)[0];
-  st.cBookingDraft={bizId,itemId,date:localDate(tmr),time:'10:30 AM',address:last?.address||''};render();
+  st.cBookingDraft={bizId,itemId,date:localDate(tmr),preference:'Any time',full:[],address:last?.address||''};render();
+  loadFullDays(st.cBookingDraft);
 }
 
 async function confirmBooking(){
   const d=st.cBookingDraft;if(!d||!cSession()||d.busy)return;
   if(!(d.address||'').trim()){toast('Enter the address where the service is needed','error');return;}
   d.busy=true;
-  const done=await cloud(async()=>{await window.api.createBooking(d.bizId,d.itemId,d.date,d.time,d.address.trim());});
+  const done=await cloud(async()=>{await window.api.createBooking(d.bizId,d.itemId,d.date,d.preference==='Any time'?null:d.preference,d.address.trim());});
   d.busy=false;
-  if(!done)return;
+  if(!done){loadFullDays(d);return;}
   st.cBookingDraft=null;st.cTab='orders';st.ordersTab='services';
   toast('Booking requested! Your code is in Orders.');
 }
@@ -1566,7 +1618,7 @@ function billHtml(orderId,orderType){
     ${row('Bill No',esc(String(r.id).slice(-6).toUpperCase()))}
     ${row('Date',new Date(r.timestamp).toLocaleString('en-IN',{dateStyle:'short',timeStyle:'short'}))}
     ${row('Type',isOrder?(r.fulfillment==='delivery'?'Home Delivery':'Self Pickup'):'Service')}
-    ${isOrder?'':row('Visit',esc(r.date+' '+r.time))}
+    ${isOrder?'':row('Visit',esc((r.date+' '+r.time).trim()))}
     <hr>
     <div>Customer: ${esc(r.customerName)}</div>
     ${phone?`<div>Phone: ${esc(phone)}</div>`:''}
@@ -1602,6 +1654,7 @@ function createBiz(){
   const nb=st.newBus;const s=oSession();if(!s)return;
   if(!nb.name.trim()||!nb.address.trim()||!nb.phone.trim()||!nb.district||!nb.locality.trim()){toast('Fill business name, district, locality, address and phone','error');return;}
   if(badLink(nb))return;
+  if(badLimit(nb))return;
   if(nb.category==='__new__'){
     const nc=nb.newCategory.trim();
     if(!nc){toast('Enter a category name','error');return;}
@@ -1617,7 +1670,7 @@ function createBiz(){
     deliveryFee:parseFloat(nb.deliveryFee)||0,
     coverImage:nb.image||null,
     coverEmoji:nb.type==='products'?'🛍️':'🛠️',
-    lat:nb.lat??null,lng:nb.lng??null,mapUrl:nb.mapUrl||'',
+    lat:nb.lat??null,lng:nb.lng??null,mapUrl:nb.mapUrl||'',dailyLimit:Number(nb.dailyLimit||1),
     approval:'pending',items:[]
   };
   db.businesses.push(biz);
@@ -1689,6 +1742,7 @@ function saveEditBiz(){
   const eb=st.editBus;const ob=activeBiz();if(!ob)return;
   if(!eb.name.trim()){toast("Name can't be empty",'error');return;}
   if(badLink(eb))return;
+  if(badLimit(eb))return;
   if(eb.category==='__new__'){
     const nc=(eb.newCategory||'').trim();
     if(!nc){toast('Enter a category name','error');return;}
@@ -1700,7 +1754,7 @@ function saveEditBiz(){
     address:eb.address,state:eb.state,district:eb.district,locality:(eb.locality||'').trim(),contact:eb.phone,hours:eb.hours,status:eb.status||ob.status,
     deliveryEnabled:eb.type==='products'?eb.delivery:false,
     deliveryFee:parseFloat(eb.deliveryFee)||0,
-    lat:eb.lat??null,lng:eb.lng??null,mapUrl:eb.mapUrl||''
+    lat:eb.lat??null,lng:eb.lng??null,mapUrl:eb.mapUrl||'',dailyLimit:Number(eb.dailyLimit||1)
   });
   if(eb.image!==undefined)ob.coverImage=eb.image;
   st.oShowEditBiz=false;
@@ -1728,7 +1782,7 @@ function updateCover(bizId,dataUrl){
 
 function openEditBiz(){
   const ob=activeBiz();if(!ob)return;
-  st.editBus={name:ob.name,desc:ob.description,type:ob.type,category:ob.category,address:ob.address,state:ob.state||'Odisha',district:ob.district||'',locality:ob.locality||'',phone:ob.contact,hours:ob.hours,status:ob.status,delivery:!!ob.deliveryEnabled,deliveryFee:String(ob.deliveryFee||40),image:undefined,newCategory:'',lat:ob.lat??null,lng:ob.lng??null,mapUrl:ob.mapUrl||''};
+  st.editBus={name:ob.name,desc:ob.description,type:ob.type,category:ob.category,address:ob.address,state:ob.state||'Odisha',district:ob.district||'',locality:ob.locality||'',phone:ob.contact,hours:ob.hours,status:ob.status,delivery:!!ob.deliveryEnabled,deliveryFee:String(ob.deliveryFee||40),image:undefined,newCategory:'',lat:ob.lat??null,lng:ob.lng??null,mapUrl:ob.mapUrl||'',dailyLimit:String(ob.dailyLimit||1)};
   st.oShowEditBiz=true;render();
 }
 
@@ -2435,7 +2489,7 @@ function renderOrders(){
     }).join('')}`:`
     ${!myBook.length?`<div class="empty-state" style="padding:24px;">No bookings yet.</div>`:''}
     ${myBook.map(bk=>`<div class="order-card ${st.cOpen[bk.id]?'expanded':''}" data-order="${bk.id}">
-      <div class="top" style="cursor:pointer;" onclick="toggleMyOrder('${bk.id}')"><div><h4 style="font-size:12px;font-weight:800;color:var(--strong);margin:0;">${esc(bk.bizName)}</h4><p style="font-size:11px;font-weight:700;color:var(--soft);margin:2px 0 0;">${esc(bk.svcName)}</p><span class="small-muted">${esc(bk.date)} ${esc(bk.time)} · ₹${bk.price} ${st.cOpen[bk.id]?'▲':'▼'}</span></div>
+      <div class="top" style="cursor:pointer;" onclick="toggleMyOrder('${bk.id}')"><div><h4 style="font-size:12px;font-weight:800;color:var(--strong);margin:0;">${esc(bk.bizName)}</h4><p style="font-size:11px;font-weight:700;color:var(--soft);margin:2px 0 0;">${esc(bk.svcName)}</p><span class="small-muted">${esc(whenText(bk))} · ₹${bk.price} ${st.cOpen[bk.id]?'▲':'▼'}</span></div>
         <div style="display:flex;align-items:center;gap:6px;">
           <span class="pill ${pillClass(bk.status)}">${esc(bk.status)}</span>
           <button onclick="event.stopPropagation();printInvoice('${bk.id}','booking')" style="padding:5px;border-radius:8px;background:var(--chip);color:var(--soft);" title="Print Invoice">${I.print}</button>
@@ -2443,13 +2497,14 @@ function renderOrders(){
       </div>
       ${st.cOpen[bk.id]?`<div class="item-summary">
         <div class="li"><span>${I.calendar} Date</span><strong style="color:var(--text);">${esc(bk.date)}</strong></div>
-        <div class="li"><span>${I.clock} Time</span><strong style="color:var(--text);">${esc(bk.time)}</strong></div>
+        <div class="li"><span>${I.clock} Time</span><strong style="color:var(--text);text-align:right;">${esc(timeText(bk))}</strong></div>
         ${bk.address?`<div class="li"><span>${I.pin} Address</span><strong style="color:var(--text);text-align:right;">${esc(bk.address)}</strong></div>`:''}
       </div>
       <div class="code-box"><div><span style="font-size:9px;font-weight:700;color:var(--blue);display:block;text-transform:uppercase;">Show to provider</span><code>${esc(bk.code)}</code></div></div>
       ${contactRow(getBiz(bk.bizId)?.contact,getBiz(bk.bizId))}
-      ${['Requested','Scheduled'].includes(bk.status)?`<button class="btn-ghost" style="width:100%;" onclick="reschedule('${bk.id}')">🕒 Change date or time</button>`:''}`:''}
-      ${bk.newDate?`<p style="font-size:11px;font-weight:700;color:var(--amber);margin:8px 0 0;">Waiting for the provider to accept ${esc(bk.newDate)} ${esc(bk.newTime)}</p>`:''}
+      ${timeButton(bk)}
+      ${['Requested','Scheduled'].includes(bk.status)?`<button class="btn-ghost" style="width:100%;" onclick="reschedule('${bk.id}')">🕒 Change date</button>`:''}`:''}
+      ${bk.newDate?`<p style="font-size:11px;font-weight:700;color:var(--amber);margin:8px 0 0;">Waiting for the provider to accept ${esc(bk.newDate)}</p>`:''}
       ${declinedLine(bk)}
       ${cancelButton('booking',bk)}
     </div>`).join('')}`}
@@ -2680,10 +2735,10 @@ function renderVerifyBook(bk){
       <span style="font-family:monospace;background:rgba(59,130,246,0.15);color:var(--blue);padding:2px 8px;border-radius:6px;font-weight:800;">${esc(st.oVerifyResult.code)}</span>
     </div>
     <div style="font-size:11px;color:var(--soft);margin-bottom:8px;font-weight:600;">${I.person} ${esc(bk.customerName)} ${bk.customerPhone?`• ${esc(bk.customerPhone)}`:''}</div>
-    <div style="font-size:11px;color:var(--soft);font-weight:600;">${I.calendar} ${esc(bk.date)} ${I.clock} ${esc(bk.time)}</div>
+    <div style="font-size:11px;color:var(--soft);font-weight:600;">${I.calendar} ${esc(bk.date)} ${I.clock} ${esc(timeText(bk))}</div>
     ${bk.address?`<div style="font-size:11px;color:var(--soft);font-weight:600;margin-top:6px;">${I.pin} ${esc(bk.address)}</div>`:''}
     <div style="display:flex;justify-content:space-between;border-top:1px solid var(--border);padding-top:8px;margin-top:8px;font-weight:800;color:var(--text);"><span>Service Fee</span><span>₹${bk.price}</span></div>
-    ${bk.status==='Cancelled'?`<div class="small-muted" style="margin-top:10px;">This booking was cancelled.</div>`:bk.status==='Requested'?`<button class="btn-green" style="width:100%;margin-top:10px;" onclick="updateBookStatus('${bk.id}','Scheduled')">Accept Booking</button>`:bk.status!=='Completed'?`<button class="btn-green" style="width:100%;margin-top:10px;" onclick="updateBookStatus('${bk.id}','Completed',st.oVerifyResult.code)">Mark Completed</button>`:
+    ${bk.status==='Cancelled'?`<div class="small-muted" style="margin-top:10px;">This booking was cancelled.</div>`:bk.status==='Requested'?`<button class="btn-green" style="width:100%;margin-top:10px;" onclick="arrivalForm('${bk.id}')">Accept Booking</button>`:bk.status!=='Completed'?`<button class="btn-green" style="width:100%;margin-top:10px;" onclick="updateBookStatus('${bk.id}','Completed',st.oVerifyResult.code)">Mark Completed</button>`:
     `<div style="text-align:center;font-weight:800;color:var(--accent);background:var(--green-dim2);border-radius:8px;padding:8px;margin-top:10px;font-size:11px;">✓ Completed</div>`}
   </div>`;
 }
@@ -2833,7 +2888,7 @@ function renderOwnerBookCard(bk){
       <div style="min-width:0;">
         <span style="font-size:12px;font-weight:800;color:var(--strong);display:block;">${esc(bk.svcName)}</span>
         <span style="font-size:11px;font-weight:700;color:var(--soft);display:block;margin-top:2px;">${esc(bk.customerName)}</span>
-        <span class="small-muted">${esc(bk.date)} ${esc(bk.time)}</span>
+        <span class="small-muted">${esc(whenText(bk))}</span>
       </div>
       <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0;">
         <div style="display:flex;gap:6px;align-items:center;">
@@ -2852,7 +2907,7 @@ function renderOwnerBookCard(bk){
         <div class="order-detail-row"><span style="color:var(--muted);">${I.phone} Phone</span><strong style="color:var(--text);">${esc(bk.customerPhone||'—')}</strong></div>
         <div class="order-detail-row"><span style="color:var(--muted);">✉ Email</span><strong style="color:var(--text);word-break:break-all;">${esc(bk.customerEmail)}</strong></div>
         <div class="order-detail-row"><span style="color:var(--muted);">${I.calendar} Date</span><strong style="color:var(--text);">${esc(bk.date)}</strong></div>
-        <div class="order-detail-row"><span style="color:var(--muted);">${I.clock} Time</span><strong style="color:var(--text);">${esc(bk.time)}</strong></div>
+        <div class="order-detail-row"><span style="color:var(--muted);">${I.clock} Time</span><strong style="color:var(--text);text-align:right;">${esc(timeText(bk))}</strong></div>
         ${bk.address?`<div class="order-detail-row"><span style="color:var(--muted);">${I.pin} Address</span><strong style="color:var(--text);text-align:right;">${esc(bk.address)}</strong></div>`:''}
         <div class="order-detail-row" style="font-weight:800;"><span style="color:var(--text);">Fee</span><span style="color:var(--strong);">₹${bk.price}</span></div>
         ${contactRow(bk.customerPhone)}
@@ -2862,15 +2917,15 @@ function renderOwnerBookCard(bk){
       <button style="width:100%;margin-bottom:10px;font-size:11px;font-weight:700;color:var(--muted);" onclick="event.stopPropagation();sendReport('buyer','${bk.customerId}')">⚑ Report buyer</button>
       <div onclick="event.stopPropagation()">
         ${bk.status==='Requested'?`<div class="flex-gap">
-          <button class="btn-green grow" onclick="updateBookStatus('${bk.id}','Scheduled')">Accept</button>
+          <button class="btn-green grow" onclick="arrivalForm('${bk.id}')">Accept</button>
           <button class="btn-danger" onclick="declineForm('booking','${bk.id}')">Decline</button>
         </div>`:''}
-        ${bk.status==='Scheduled'?renderBookGate(bk):''}
+        ${bk.status==='Scheduled'?`<button class="btn-ghost" style="width:100%;margin-bottom:8px;" onclick="arrivalForm('${bk.id}')">🕒 Change arrival time</button>${renderBookGate(bk)}`:''}
       </div>
     </div>`:
     `<div style="margin-top:10px;" onclick="event.stopPropagation()">
       ${bk.status==='Requested'?`<div class="flex-gap">
-        <button class="btn-green grow" style="padding:7px;font-size:10px;" onclick="updateBookStatus('${bk.id}','Scheduled')">Accept</button>
+        <button class="btn-green grow" style="padding:7px;font-size:10px;" onclick="arrivalForm('${bk.id}')">Accept</button>
         <button class="btn-danger" style="padding:7px;font-size:10px;" onclick="declineForm('booking','${bk.id}')">Decline</button>
       </div>`:''}
     </div>`}
@@ -3009,15 +3064,17 @@ function renderModals(){
           <div class="modal-head"><div><span class="small-muted" style="text-transform:uppercase;font-weight:700;">Schedule</span><h3 style="margin-top:2px;">${esc(svc.name)}</h3></div>
             <button class="x-btn" onclick="st.cBookingDraft=null;render()">${I.x}</button>
           </div>
-          <div class="field"><label class="flbl">Date</label><input type="date" class="form-input" min="${localDate(new Date())}" value="${d.date}" onchange="st.cBookingDraft.date=this.value"></div>
-          <div class="field"><label class="flbl">Time Slot</label>
-            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
-              ${SLOTS.map(t=>`<button onclick="st.cBookingDraft.time='${t}';render()" style="padding:8px 4px;border-radius:10px;font-size:10px;font-weight:700;text-align:center;border:1px solid ${d.time===t?HULU:'var(--chip)'};background:${d.time===t?HULU:'var(--card)'};color:${d.time===t?'#000':'var(--soft)'};">${t}</button>`).join('')}
+          <div class="field"><label class="flbl">Date</label><input type="date" class="form-input" min="${localDate(new Date())}" value="${d.date}" onchange="st.cBookingDraft.date=this.value;render()"></div>
+          ${d.full.includes(d.date)?`<p style="font-size:11px;font-weight:800;color:var(--rose);margin:-6px 0 10px;">This day is fully booked. Pick another date.</p>`:''}
+          <div class="field"><label class="flbl">When do you prefer?</label>
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;">
+              ${PREFS.map(t=>`<button onclick="st.cBookingDraft.preference='${t}';render()" style="padding:8px 2px;border-radius:10px;font-size:10px;font-weight:700;text-align:center;border:1px solid ${d.preference===t?HULU:'var(--chip)'};background:${d.preference===t?HULU:'var(--card)'};color:${d.preference===t?'#000':'var(--soft)'};">${t}</button>`).join('')}
             </div>
+            <p class="small-muted" style="margin:6px 0 0;">The provider will send you the arrival time.</p>
           </div>
           ${addressPicker('booking')}
           <div class="field"><label class="flbl">Address where the service is needed *</label><textarea class="form-input" data-f="bk-address" rows="2" placeholder="House, street, landmark" oninput="st.cBookingDraft.address=this.value">${esc(d.address)}</textarea></div>
-          <button class="btn-green" style="width:100%;" onclick="confirmBooking()">Request Appointment — ₹${priceOf(svc)}</button>
+          <button class="btn-green" style="width:100%;" ${d.full.includes(d.date)?'disabled':''} onclick="confirmBooking()">Request Appointment — ₹${priceOf(svc)}</button>
         </div>
       </div>`;
     }
@@ -3060,6 +3117,7 @@ function renderModals(){
           <div><label class="flbl">Phone *</label><input class="form-input" data-f="nb-phone" placeholder="+91..." value="${esc(nb.phone)}" oninput="st.newBus.phone=this.value"></div>
           <div><label class="flbl">Hours</label><input class="form-input" data-f="nb-hours" value="${esc(nb.hours)}" oninput="st.newBus.hours=this.value"></div>
         </div>
+        ${nb.type==='services'?`<div class="field"><label class="flbl">Bookings you can take per day</label><input type="number" min="1" max="100" class="form-input" data-f="nb-limit" value="${esc(nb.dailyLimit??'1')}" oninput="st.newBus.dailyLimit=this.value"></div>`:''}
         ${nb.type==='products'?`<div class="panel" style="padding:12px;margin-bottom:14px;">
           <label style="display:flex;align-items:center;gap:8px;font-size:11px;font-weight:700;color:var(--soft);cursor:pointer;">
             <input type="checkbox" ${nb.delivery?'checked':''} onchange="st.newBus.delivery=this.checked;render()" style="width:16px;height:16px;accent-color:var(--accent);">
@@ -3107,6 +3165,7 @@ function renderModals(){
           <div><label class="flbl">Phone</label><input class="form-input" data-f="eb-phone" value="${esc(eb.phone)}" oninput="st.editBus.phone=this.value"></div>
           <div><label class="flbl">Hours</label><input class="form-input" data-f="eb-hours" value="${esc(eb.hours)}" oninput="st.editBus.hours=this.value"></div>
         </div>
+        ${eb.type==='services'?`<div class="field"><label class="flbl">Bookings you can take per day</label><input type="number" min="1" max="100" class="form-input" data-f="eb-limit" value="${esc(eb.dailyLimit??'1')}" oninput="st.editBus.dailyLimit=this.value"></div>`:''}
         <div class="field"><label class="flbl">Status</label><select class="form-input" onchange="st.editBus.status=this.value">
           <option value="Open" ${eb.status==='Open'?'selected':''}>Open</option>
           <option value="Closed" ${eb.status==='Closed'?'selected':''}>Closed</option>

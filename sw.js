@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sorted-cache-v20';
+const CACHE_NAME = 'sorted-cache-v21';
 const APP_SHELL = [
   './',
   './index.html',
