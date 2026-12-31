@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 
 import 'api.dart';
 import 'bill.dart';
+import 'booking.dart';
 import 'extras.dart';
 import 'buyer.dart';
 import 'locations.dart';
@@ -310,6 +311,7 @@ class _BusinessFormState extends State<BusinessForm> {
       phone = text('contact'),
       hours = text('hours', '09:00 AM – 09:00 PM'),
       fee = text('delivery_fee', '40'),
+      perDay = text('daily_limit', '1'),
       newCategory = TextEditingController();
   late String type = '${e['type'] ?? 'products'}';
   late String region = india.containsKey(e['state']) ? '${e['state']}' : widget.app.region;
@@ -339,6 +341,8 @@ class _BusinessFormState extends State<BusinessForm> {
     if ([name, address, locality, phone].any((c) => c.text.trim().isEmpty) || cat.isEmpty || district.isEmpty) {
       return toast('Fill in all the fields marked *', error: true);
     }
+    final limit = int.tryParse(perDay.text.trim()) ?? 0;
+    if (type == 'services' && (limit < 1 || limit > 100)) return toast('Bookings per day must be 1 to 100', error: true);
     setState(() => busy = true);
     final ok = await app.run(() async {
       if (category == addNew) {
@@ -360,6 +364,7 @@ class _BusinessFormState extends State<BusinessForm> {
         'contact': phone.text.trim(),
         'hours': hours.text.trim(),
         ...place,
+        if (type == 'services') 'daily_limit': limit,
         'delivery_enabled': type == 'products' && delivery,
         'delivery_fee': type == 'products' && delivery ? num0(fee.text) : 0,
         if (cover != null) 'cover_image': await app.api.upload(cover!),
@@ -441,6 +446,7 @@ class _BusinessFormState extends State<BusinessForm> {
             LocationSetter(value: place, onChanged: (v) => setState(() => place = v)),
             field(phone, 'Phone *', type: TextInputType.phone),
             field(hours, 'Hours'),
+            if (type == 'services') field(perDay, 'Bookings you can take per day', type: TextInputType.number),
             if (type == 'products') ...[
               SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Offer delivery'), value: delivery, onChanged: (v) => setState(() => delivery = v)),
               if (delivery) field(fee, 'Delivery fee (₹)', type: TextInputType.number),
@@ -717,10 +723,16 @@ class _SellerCardState extends State<SellerCard> {
           },
         );
 
+    // Accepting a booking, or changing its time, means giving an arrival time.
+    Future<void> arrive(String done) async {
+      final time = await askArrival(context, app, r, r['date'], preference: r['preference']);
+      if (time != null) await app.run(() async => app.api.rpc('accept_booking', {'p_id': id, 'p_time': time}), done);
+    }
+
     Widget? action;
     if (status == (booking ? 'Requested' : 'Pending')) {
       action = Row(children: [
-        Expanded(child: FilledButton(onPressed: () => setStatus(app, id, booking ? 'Scheduled' : 'Preparing', booking: booking), child: const Text('Accept'))),
+        Expanded(child: FilledButton(onPressed: () => booking ? arrive('Booking accepted') : setStatus(app, id, 'Preparing', booking: false), child: const Text('Accept'))),
         const SizedBox(width: 10),
         OutlinedButton(
           onPressed: () => declineWithReason(context, app, r, booking),
@@ -730,7 +742,11 @@ class _SellerCardState extends State<SellerCard> {
     } else if (!open) {
       action = null;
     } else if (booking && status == 'Scheduled') {
-      action = gate('Mark Completed', 'Completed');
+      action = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        OutlinedButton.icon(onPressed: () => arrive('Arrival time changed'), icon: const Icon(Icons.schedule, size: 18), label: const Text('Change arrival time')),
+        const SizedBox(height: 6),
+        gate('Mark Completed', 'Completed'),
+      ]);
     } else if (!booking && status == 'Preparing') {
       final to = delivery ? 'Out for Delivery' : 'Ready for Pickup';
       action = FilledButton(onPressed: () => setStatus(app, id, to, booking: false), child: Text(delivery ? to : 'Mark $to'));
@@ -751,19 +767,23 @@ class _SellerCardState extends State<SellerCard> {
         ]),
         Line('${r['customer_name']}', money(booking ? r['price'] : r['total']), bold: true),
         Text(
-          booking ? '${r['date']} ${r['time']}' : '${delivery ? 'Delivery' : 'Pickup'} · ${ymd(created(r))} ${clock(created(r))}',
+          booking ? whenText(r) : '${delivery ? 'Delivery' : 'Pickup'} · ${ymd(created(r))} ${clock(created(r))}',
           style: TextStyle(color: muted(context), fontSize: 12),
         ),
         if (booking && r['new_date'] != null) ...[
           const SizedBox(height: 8),
-          Text('🕒 Buyer asks for ${r['new_date']} ${r['new_time']}', style: const TextStyle(fontWeight: FontWeight.w800)),
+          Text('🕒 Buyer asks for ${r['new_date']} ${r['new_time'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w800)),
           Wrap(spacing: 8, children: [
             FilledButton(
-                onPressed: () => app.run(() async => app.api.rpc('answer_reschedule', {'p_id': id, 'p_accept': true}), 'New time accepted'),
-                child: const Text('Accept new time')),
+                onPressed: () async {
+                  final time = await askArrival(context, app, r, r['new_date'], preference: r['new_time']);
+                  if (time == null) return;
+                  await app.run(() async => app.api.rpc('answer_reschedule', {'p_id': id, 'p_accept': true, 'p_time': time}), 'New date accepted');
+                },
+                child: const Text('Accept new date')),
             OutlinedButton(
-                onPressed: () => app.run(() async => app.api.rpc('answer_reschedule', {'p_id': id, 'p_accept': false}), 'Kept the old time'),
-                child: const Text('Keep old time')),
+                onPressed: () => app.run(() async => app.api.rpc('answer_reschedule', {'p_id': id, 'p_accept': false}), 'Kept the old date'),
+                child: const Text('Keep old date')),
           ]),
         ],
         if (open) ...[

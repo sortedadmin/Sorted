@@ -150,7 +150,7 @@ class Receipt extends StatelessWidget {
           pair('Bill No', billNo(r)),
           pair('Date', '${ymd(at)} ${clock(at)}'),
           pair('Type', booking ? 'Service' : (delivery ? 'Home Delivery' : 'Self Pickup')),
-          if (booking) pair('Visit', '${r['date']} ${r['time']}'),
+          if (booking) pair('Visit', '${r['date']} ${r['time'] ?? ''}'.trim()),
           rule,
           Text('Customer: ${r['customer_name']}'),
           if (phone.isNotEmpty) Text('Phone: $phone'),

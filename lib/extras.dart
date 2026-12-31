@@ -6,7 +6,6 @@ import 'api.dart';
 import 'state.dart';
 import 'ui.dart';
 
-const slots = ['09:00 AM', '10:30 AM', '11:30 AM', '01:00 PM', '03:30 PM', '05:00 PM'];
 
 // ── Call, WhatsApp, directions ──
 
@@ -318,43 +317,6 @@ Future<void> changePassword(BuildContext context, AppState app) async {
   } catch (e) {
     toast(friendlyError(e), error: true);
   }
-}
-
-// ── Bookings: change the time ──
-
-Future<void> reschedule(BuildContext context, AppState app, Rec k) async {
-  final now = DateTime.now();
-  var date = DateTime.tryParse('${k['date']}') ?? now;
-  if (date.isBefore(DateTime(now.year, now.month, now.day))) date = now;
-  var time = slots.contains(k['time']) ? '${k['time']}' : '10:30 AM';
-  final ok = await showModalBottomSheet<bool>(
-    context: context,
-    isScrollControlled: true,
-    builder: (c) => StatefulBuilder(
-      builder: (c, set) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Heading('Choose a new time'),
-            OutlinedButton.icon(
-              icon: const Icon(Icons.calendar_today, size: 18),
-              label: Text(ymd(date)),
-              onPressed: () async {
-                final d = await showDatePicker(context: c, initialDate: date, firstDate: now, lastDate: now.add(const Duration(days: 90)));
-                if (d != null) set(() => date = d);
-              },
-            ),
-            const SizedBox(height: 10),
-            Wrap(spacing: 8, children: [for (final s in slots) ChoiceChip(label: Text(s), selected: s == time, onSelected: (_) => set(() => time = s))]),
-            const SizedBox(height: 12),
-            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Ask for this time')),
-          ]),
-        ),
-      ),
-    ),
-  );
-  if (ok != true) return;
-  await app.run(() async => app.api.rpc('request_reschedule', {'p_id': k['id'], 'p_date': ymd(date), 'p_time': time}), 'Sent. The provider has to accept it.');
 }
 
 // ── Seller: decline with a reason, reply to reviews ──

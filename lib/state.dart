@@ -51,7 +51,11 @@ String friendlyError(Object e) {
   if (has('BLOCKED')) return 'Your account has been blocked. Contact SORTED support.';
   if (has('SHOP_NOT_AVAILABLE')) return 'This shop is not available right now.';
   if (has('TOO_MANY')) return 'You have sent too many reports today. Try again tomorrow.';
-  if (has('SAME_SLOT')) return 'That is already the booked time.';
+  if (has('SAME_SLOT')) return 'That is already the booked date.';
+  if (has('DAY_FULL')) return 'That day is fully booked. Pick another date.';
+  if (has('ALREADY_ASKED')) return 'You have already asked for this service that day.';
+  if (has('TIME_REQUIRED')) return 'Choose an arrival time.';
+  if (has('PAST_DATE')) return 'Choose a date and time in the future.';
   if (has('BAD_STATUS')) return 'This has already changed. Pull down to refresh.';
   if (has('items_offer_price_check')) return 'The offer price must be lower than the price.';
   if (has('TOO_LATE')) return 'It is too late to cancel this now.';

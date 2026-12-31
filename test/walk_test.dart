@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:app/api.dart';
+import 'package:app/booking.dart';
 import 'package:app/extras.dart';
 import 'package:app/main.dart';
 import 'package:app/state.dart';
@@ -50,7 +51,7 @@ class FakeApi implements Api {
       'bookings' => [
           {
             'id': 'k1', 'business_id': 'b2', 'business_name': 'Fix It', 'service_id': 's1', 'service_name': 'Fan repair', 'price': 200,
-            'customer_id': 'c1', 'customer_name': 'Asha', 'date': '2027-01-02', 'time': '10:30 AM', 'status': 'Scheduled', 'created_at': now,
+            'customer_id': 'c1', 'customer_name': 'Asha', 'date': '2027-01-02', 'time': '10:30 AM', 'time_by_seller': true, 'status': 'Scheduled', 'created_at': now,
           }
         ],
       'notifications' => [
@@ -82,6 +83,7 @@ class FakeApi implements Api {
   @override
   Future<dynamic> rpc(String name, Rec params) async {
     calls.add(name);
+    if (name == 'full_days') return ['2027-01-09'];
     return name.startsWith('set_') ? 'OK' : null;
   }
 
@@ -319,6 +321,27 @@ void main() {
     await tap(t, find.text('A fairly long business name for services'));
     await tap(t, find.text('Book'));
     expect(find.text('Continue as Guest'), findsOneWidget);
+    await finish(t);
+  });
+
+  testWidgets('seller accepts a booking with an arrival time', (t) async {
+    timeAsker = (context, start) async => const TimeOfDay(hour: 14, minute: 30);
+    await boot(t);
+    await app.login('owner@example.com', 'secret1');
+    await t.pumpAndSettle();
+    app.bookings = [
+      {...app.bookings.first, 'id': 'k9', 'status': 'Requested', 'time': '', 'preference': 'Afternoon'}
+    ];
+    app.showServices = true;
+    app.changed();
+    await tap(t, tab('Orders'));
+    await tap(t, find.text('Services'));
+    expect(find.textContaining('time to be confirmed (prefers Afternoon)'), findsOneWidget);
+    await tap(t, find.text('Accept'));
+    await tap(t, find.text('Choose time'));
+    expect(api.calls, contains('accept_booking'));
+    expect(slotText(const TimeOfDay(hour: 0, minute: 5)), '12:05 AM');
+    expect(slotAt('2027-01-02', '12:00 PM'), DateTime(2027, 1, 2, 12));
     await finish(t);
   });
 

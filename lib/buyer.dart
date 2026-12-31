@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 
 import 'api.dart';
 import 'bill.dart';
+import 'booking.dart';
 import 'extras.dart';
 import 'state.dart';
 import 'tiles.dart';
@@ -226,54 +227,29 @@ Future<void> book(BuildContext context, AppState app, Rec b, Rec item) async {
     return;
   }
   if (b['status'] != 'Open') return toast('This provider is closed right now', error: true);
-  var date = DateTime.now().add(const Duration(days: 1));
-  var time = '10:30 AM';
   // Start with the address used last time.
   final previous = app.myBookings.where((k) => '${k['address'] ?? ''}'.isNotEmpty);
   final address = TextEditingController(text: previous.isEmpty ? '' : '${previous.first['address']}');
-  final go = await showModalBottomSheet<bool>(
+  final full = await fullDays(app, b['id']);
+  if (!context.mounted) return;
+  final ok = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
-    builder: (c) => StatefulBuilder(
-      builder: (c, set) => SafeArea(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(c).viewInsets.bottom + 16),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Heading('Book ${item['name']}'),
-            OutlinedButton.icon(
-              icon: const Icon(Icons.calendar_today, size: 18),
-              label: Text(ymd(date)),
-              onPressed: () async {
-                final d = await showDatePicker(context: c, initialDate: date, firstDate: DateTime.now(), lastDate: DateTime.now().add(const Duration(days: 90)));
-                if (d != null) set(() => date = d);
-              },
-            ),
-            const SizedBox(height: 10),
-            Wrap(spacing: 8, children: [
-              for (final s in slots) ChoiceChip(label: Text(s), selected: s == time, onSelected: (_) => set(() => time = s)),
-            ]),
-            const SizedBox(height: 12),
-            AddressPicker(app, address: address),
-            TextField(controller: address, maxLines: 2, maxLength: 300, decoration: const InputDecoration(labelText: 'Address where the service is needed *')),
-            FilledButton(
-              onPressed: () => address.text.trim().isEmpty ? toast('Enter the address where the service is needed', error: true) : Navigator.pop(c, true),
-              child: const Text('Request Booking'),
-            ),
-          ]),
-        ),
-      ),
-    ),
+    builder: (c) => DaySheet(app,
+        title: 'Book ${item['name']}',
+        action: 'Request Booking',
+        full: full,
+        address: address,
+        send: (date, pref) => app.api.rpc('create_booking',
+            {'p_business': b['id'], 'p_service': item['id'], 'p_date': date, 'p_preference': pref, 'p_address': address.text.trim()})),
   );
-  if (go != true) return;
-  final ok = await app.run(
-      () async => app.api.rpc('create_booking', {'p_business': b['id'], 'p_service': item['id'], 'p_date': ymd(date), 'p_time': time, 'p_address': address.text.trim()}),
-      'Booking requested! Your code is in Orders.');
-  if (ok) {
-    app.tab = 3;
-    app.showServices = true;
-    navigator.currentState?.popUntil((r) => r.isFirst);
-    app.changed();
-  }
+  if (ok != true) return;
+  toast('Booking requested! Your code is in Orders.');
+  app.tab = 3;
+  app.showServices = true;
+  navigator.currentState?.popUntil((r) => r.isFirst);
+  app.changed();
+  await app.refresh();
 }
 
 class QtyBox extends StatelessWidget {
@@ -777,17 +753,26 @@ class _BuyerCardState extends State<BuyerCard> {
           Icon(open ? Icons.expand_less : Icons.expand_more),
         ]),
         if (booking)
-          Line('${r['service_name']}\n${r['date']} ${r['time']}', money(r['price']), bold: true)
+          Line('${r['service_name']}\n${whenText(r)}', money(r['price']), bold: true)
         else
           Line('${ymd(created(r))} · $count item${count == 1 ? '' : 's'}', money(r['total']), bold: true),
         if (open) ...[
           const Divider(),
           if (booking) ...[
             if ('${r['address'] ?? ''}'.isNotEmpty) Line('Address', '${r['address']}'),
-            if (r['new_date'] != null) Line('Waiting for', 'the provider to accept ${r['new_date']} ${r['new_time']}'),
+            if (r['new_date'] != null) Line('Waiting for', 'the provider to accept ${r['new_date']}'),
+            if (r['status'] == 'Scheduled' && r['time_by_seller'] == true && (slotAt(r['date'], r['time'])?.isAfter(DateTime.now()) ?? false))
+              TextButton.icon(
+                icon: const Icon(Icons.event_busy_outlined, size: 18),
+                label: const Text("This time doesn't suit me"),
+                onPressed: () async {
+                  if (!await confirm(context, 'Cancel this booking because ${r['time']} does not suit you?', yes: 'Cancel booking')) return;
+                  await app.run(() async => app.api.rpc('decline_time', {'p_id': r['id']}), 'Booking cancelled');
+                },
+              ),
             if (const ['Requested', 'Scheduled'].contains(r['status']))
               OutlinedButton.icon(
-                  onPressed: () => reschedule(context, app, r), icon: const Icon(Icons.schedule, size: 18), label: const Text('Change date or time')),
+                  onPressed: () => reschedule(context, app, r), icon: const Icon(Icons.schedule, size: 18), label: const Text('Change date')),
           ] else ...[
             Line('Type', r['fulfillment'] == 'delivery' ? 'Delivery' : 'Pickup'),
             OrderItems(r['items'] as List? ?? const []),
