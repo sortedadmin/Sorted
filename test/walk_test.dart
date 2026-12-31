@@ -249,6 +249,10 @@ void main() {
     expect(directionsUrl({'name': 'Shop', 'address': 'Main road'}), isNull);
     expect(mapsLink('My shop https://maps.app.goo.gl/AbC123'), 'https://maps.app.goo.gl/AbC123');
     expect(mapsLink('https://example.com/maps'), isNull);
+    // Tiles: discount shown, heart saves the item on this phone.
+    expect(find.text('11% off'), findsOneWidget);
+    await tap(t, find.byTooltip('Save item'));
+    expect(app.saved, contains('i1'));
     await tap(t, find.text('Notify me'));
     expect(api.calls, contains('insert stock_alerts'));
     await back(t);

@@ -8,6 +8,7 @@ import 'api.dart';
 import 'bill.dart';
 import 'extras.dart';
 import 'state.dart';
+import 'tiles.dart';
 import 'ui.dart';
 
 class BuyerShell extends StatelessWidget {
@@ -375,23 +376,8 @@ class ShopPage extends StatelessWidget {
             ),
             Heading(products ? 'Products' : 'Services'),
             if (items.isEmpty) const Empty('Nothing listed yet.'),
-            for (final item in items)
-              Panel(
-                padding: 10,
-                onTap: () => push(context, ItemPage(app, bizId, '${item['id']}')),
-                child: Row(children: [
-                  Photo(firstPhoto(item), emoji: itemEmoji(item), width: 72, height: 72),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('${item['name']}', style: const TextStyle(fontWeight: FontWeight.w800)),
-                      PriceText(item),
-                      Text(products ? 'Stock: ${item['stock'] ?? 0}' : '${item['duration'] ?? ''}', style: TextStyle(color: muted(context), fontSize: 12)),
-                    ]),
-                  ),
-                  products ? QtyBox(app, b, item) : OutlinedButton(onPressed: () => book(context, app, b, item), child: const Text('Book')),
-                ]),
-              ),
+            ItemGrid(app, [for (final item in items) (b, item)]),
+            const SizedBox(height: 10),
             ReviewList(app, bizId, null, reviews),
           ]),
         );
@@ -523,22 +509,7 @@ class _SearchTabState extends State<SearchTab> {
       const SizedBox(height: 12),
       if (q.isEmpty) const Empty('Type to search.'),
       for (final b in shops) BizRow(app, b),
-      for (final (b, i) in items)
-        Panel(
-          padding: 10,
-          onTap: () => push(context, ItemPage(app, '${b['id']}', '${i['id']}')),
-          child: Row(children: [
-            Photo(firstPhoto(i), emoji: itemEmoji(i), width: 48, height: 48),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('${i['name']}', style: const TextStyle(fontWeight: FontWeight.w800)),
-                Text('${b['name']}', style: TextStyle(color: muted(context))),
-              ]),
-            ),
-            PriceText(i),
-          ]),
-        ),
+      if (items.isNotEmpty) ItemGrid(app, items, showShop: true),
       if (q.isNotEmpty && shops.isEmpty && items.isEmpty) Empty('No results for "$q"'),
     ]);
   }
@@ -865,11 +836,18 @@ class SavedPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Live(app, (context) {
         final list = app.businesses.where((b) => app.saved.contains(b['id'])).toList();
+        final items = [
+          for (final b in app.businesses)
+            if (approvalOf(b) == 'approved')
+              for (final i in b['items'] as List<Rec>)
+                if (app.saved.contains(i['id'])) (b, i)
+        ];
         return Scaffold(
           appBar: AppBar(title: const Text('Saved')),
           body: ListView(padding: const EdgeInsets.all(16), children: [
-            if (list.isEmpty) const Empty('Nothing saved yet.'),
+            if (list.isEmpty && items.isEmpty) const Empty('Nothing saved yet.'),
             for (final b in list) BizRow(app, b),
+            if (items.isNotEmpty) ...[const Heading('Items'), ItemGrid(app, items, showShop: true)],
           ]),
         );
       });
