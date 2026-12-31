@@ -27,6 +27,7 @@ class FakeApi implements Api {
           'type': type, 'category': cat, 'district': 'Keonjhar', 'locality': 'Telkoi', 'address': 'Main road near the bus stand',
           'contact': '9999999999', 'hours': '09:00 AM – 09:00 PM', 'status': 'Open', 'delivery_enabled': type == 'products',
           'delivery_fee': 40, 'rating': 4.5, 'reviews_count': 1, 'premium': true, 'created_at': now,
+          if (type == 'products') ...{'lat': 21.63, 'lng': 85.58},
         };
     final item = {'id': 'i1', 'name': 'Basmati rice 5 kg', 'price': 450, 'qty': 2, 'image': '📦'};
     Rec order(String id, String status, String f) => {
@@ -238,12 +239,16 @@ void main() {
     await tap(t, find.text('PRODUCTS'));
     await tap(t, find.text('Grocery'));
     await tap(t, find.text('A fairly long business name for products'));
-    await tap(t, find.text('Call'));
-    await tap(t, find.text('WhatsApp'));
-    await tap(t, find.text('Directions'));
+    await tap(t, find.byTooltip('Call'));
+    await tap(t, find.byTooltip('WhatsApp'));
+    await tap(t, find.byTooltip('Directions'));
     expect(opened[0], 'tel:+919999999999');
     expect(opened[1], 'https://wa.me/919999999999');
-    expect(opened[2], contains('google.com/maps'));
+    expect(opened[2], contains('destination=21.63%2C85.58'));
+    // No location set means no Directions.
+    expect(directionsUrl({'name': 'Shop', 'address': 'Main road'}), isNull);
+    expect(mapsLink('My shop https://maps.app.goo.gl/AbC123'), 'https://maps.app.goo.gl/AbC123');
+    expect(mapsLink('https://example.com/maps'), isNull);
     await tap(t, find.text('Notify me'));
     expect(api.calls, contains('insert stock_alerts'));
     await back(t);
@@ -322,6 +327,9 @@ void main() {
     await tap(t, find.text('Add'));
     await back(t);
     await tap(t, find.text('Edit'));
+    locator = () async => (21.63, 85.58);
+    await tap(t, find.text('Use my current location'));
+    expect(find.text('Shop location: set ✓'), findsOneWidget);
     await tap(t, find.text('Save'));
     expect(api.calls, contains('update businesses'));
     await tap(t, tab('Products'));

@@ -1,7 +1,7 @@
 name: app
 description: SORTED - Everything Around You
 publish_to: none
-version: 2.5.0+15
+version: 2.6.0+16
 
 environment:
   sdk: ^3.5.0
@@ -19,6 +19,7 @@ dependencies:
   share_plus: ">=11.0.0 <14.0.0"
   http: ^1.2.0
   url_launcher: ^6.3.0
+  geolocator: ">=13.0.0 <15.0.0"
 
 dev_dependencies:
   flutter_test:

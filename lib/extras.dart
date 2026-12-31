@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'api.dart';
@@ -28,10 +29,37 @@ String? phoneDigits(Object? raw) {
   return d.length >= 11 ? d : null;
 }
 
-String directionsUrl(Rec b) {
-  final place = [b['name'], b['address'], b['locality'], b['district'], b['state']].where((x) => '${x ?? ''}'.trim().isNotEmpty).join(', ');
-  return 'https://www.google.com/maps/dir/?api=1&destination=${Uri.encodeQueryComponent(place)}';
+/// Only a location the seller set: an address typed as text sends buyers to the wrong place.
+String? directionsUrl(Rec b) {
+  final link = '${b['map_url'] ?? ''}';
+  if (link.isNotEmpty) return link;
+  if (b['lat'] == null || b['lng'] == null) return null;
+  return 'https://www.google.com/maps/dir/?api=1&destination=${b['lat']}%2C${b['lng']}';
 }
+
+/// The Google Maps link inside whatever was pasted (sharing a place often adds its name).
+String? mapsLink(String pasted) {
+  final m = RegExp(r'https://(maps\.app\.goo\.gl/|goo\.gl/maps/|share\.google/|g\.page/|g\.co/|maps\.google\.(com|co\.in)/|(www\.)?google\.(com|co\.in)/maps)\S*').firstMatch(pasted);
+  final url = m?.group(0);
+  return url == null || url.length > 500 ? null : url;
+}
+
+/// Where the phone is now. Tests replace this.
+Future<(double, double)> Function() locator = () async {
+  if (!await Geolocator.isLocationServiceEnabled()) throw 'Turn on location on your phone and try again.';
+  var p = await Geolocator.checkPermission();
+  if (p == LocationPermission.denied) p = await Geolocator.requestPermission();
+  if (p == LocationPermission.denied || p == LocationPermission.deniedForever) {
+    throw 'Allow location for SORTED in your phone settings.';
+  }
+  try {
+    final at = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 25)));
+    return (at.latitude, at.longitude);
+  } catch (e) {
+    throw 'Could not find your location. Step outside and try again.';
+  }
+};
 
 class ContactRow extends StatelessWidget {
   const ContactRow(this.phone, {super.key, this.directions});
@@ -40,18 +68,76 @@ class ContactRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final d = phoneDigits(phone);
-    if (d == null && directions == null) return const SizedBox.shrink();
-    Widget button(IconData icon, String label, String url) => OutlinedButton.icon(
-          onPressed: () => openOutside(url),
-          icon: Icon(icon, size: 18),
-          label: Text(label),
-        );
+    final way = directions == null ? null : directionsUrl(directions!);
+    if (d == null && way == null) return const SizedBox.shrink();
+    Widget button(IconData icon, String label, String url) =>
+        IconButton.outlined(onPressed: () => openOutside(url), tooltip: label, icon: Icon(icon, size: 20));
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Wrap(spacing: 8, runSpacing: 4, children: [
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(mainAxisAlignment: MainAxisAlignment.center, spacing: 12, children: [
         if (d != null) button(Icons.call_outlined, 'Call', 'tel:+$d'),
         if (d != null) button(Icons.chat_outlined, 'WhatsApp', 'https://wa.me/$d'),
-        if (directions != null) button(Icons.directions_outlined, 'Directions', directionsUrl(directions!)),
+        if (way != null) button(Icons.directions_outlined, 'Directions', way),
+      ]),
+    );
+  }
+}
+
+/// The seller's choice of location: this spot, or a link from Google Maps.
+class LocationSetter extends StatefulWidget {
+  const LocationSetter({super.key, required this.value, required this.onChanged});
+  final Rec value; // lat, lng, map_url
+  final void Function(Rec) onChanged;
+  @override
+  State<LocationSetter> createState() => _LocationSetterState();
+}
+
+class _LocationSetterState extends State<LocationSetter> {
+  bool busy = false;
+
+  Future<void> here() async {
+    setState(() => busy = true);
+    try {
+      final (lat, lng) = await locator();
+      widget.onChanged({'lat': lat, 'lng': lng, 'map_url': null});
+      toast('Location added. Press Save.');
+    } catch (e) {
+      toast('$e', error: true);
+    }
+    if (mounted) setState(() => busy = false);
+  }
+
+  Future<void> paste() async {
+    final c = TextEditingController(text: '${widget.value['map_url'] ?? ''}');
+    if (!await formDialog(context, 'Google Maps link', [input(c, 'Paste the link from Google Maps', lines: 2)], yes: 'Use link')) return;
+    final link = mapsLink(c.text);
+    if (link == null) return toast('That is not a Google Maps link', error: true);
+    widget.onChanged({'lat': null, 'lng': null, 'map_url': link});
+    toast('Location added. Press Save.');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final way = directionsUrl(widget.value);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(way == null ? 'Shop location: not set. Buyers will not see Directions.' : 'Shop location: set ✓',
+            style: const TextStyle(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 6),
+        OutlinedButton.icon(
+          onPressed: busy ? null : here,
+          icon: const Icon(Icons.my_location, size: 18),
+          label: Text(busy ? 'Finding you…' : 'Use my current location'),
+        ),
+        const Text('Tap this only while you are at the shop.', style: TextStyle(fontSize: 12)),
+        const SizedBox(height: 6),
+        OutlinedButton.icon(onPressed: paste, icon: const Icon(Icons.link, size: 18), label: const Text('Paste a Google Maps link')),
+        if (way != null)
+          Wrap(spacing: 8, children: [
+            TextButton(onPressed: () => openOutside(way), child: const Text('Check on map')),
+            TextButton(onPressed: () => widget.onChanged({'lat': null, 'lng': null, 'map_url': null}), child: const Text('Remove')),
+          ]),
       ]),
     );
   }

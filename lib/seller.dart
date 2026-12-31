@@ -318,6 +318,7 @@ class _BusinessFormState extends State<BusinessForm> {
   late bool delivery = e['delivery_enabled'] == true;
   Uint8List? cover;
   bool busy = false;
+  late Rec place = {'lat': e['lat'], 'lng': e['lng'], 'map_url': e['map_url']};
 
   List<String> get options {
     final base = type == 'products'
@@ -358,6 +359,7 @@ class _BusinessFormState extends State<BusinessForm> {
         'address': address.text.trim(),
         'contact': phone.text.trim(),
         'hours': hours.text.trim(),
+        ...place,
         'delivery_enabled': type == 'products' && delivery,
         'delivery_fee': type == 'products' && delivery ? num0(fee.text) : 0,
         if (cover != null) 'cover_image': await app.api.upload(cover!),
@@ -436,6 +438,7 @@ class _BusinessFormState extends State<BusinessForm> {
             const SizedBox(height: 12),
             field(locality, 'Locality *'),
             field(address, 'Address *'),
+            LocationSetter(value: place, onChanged: (v) => setState(() => place = v)),
             field(phone, 'Phone *', type: TextInputType.phone),
             field(hours, 'Hours'),
             if (type == 'products') ...[

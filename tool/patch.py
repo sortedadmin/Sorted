@@ -4,7 +4,7 @@ import pathlib, shutil
 manifest = pathlib.Path('android/app/src/main/AndroidManifest.xml')
 s = manifest.read_text()
 s = s.replace('android:label="app"', 'android:label="SORTED"')
-s = s.replace('<application', '<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <application', 1)
+s = s.replace('<application', '<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <application', 1)
 alerts = '''<meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="orders"/>
         <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_notify"/>
     </application>'''
