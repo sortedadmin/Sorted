@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 
 import 'api.dart';
 import 'bill.dart';
+import 'extras.dart';
 import 'state.dart';
 import 'ui.dart';
 
@@ -105,7 +106,7 @@ class BizTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final items = b['items'] as List<Rec>;
     final sub = b['type'] == 'services'
-        ? (items.isEmpty ? 'No services yet' : 'From ${money(items.map((i) => num0(i['price'])).reduce((a, c) => a < c ? a : c))}')
+        ? (items.isEmpty ? 'No services yet' : 'From ${money(items.map(priceOf).reduce((a, c) => a < c ? a : c))}')
         : [if (b['delivery_enabled'] == true) 'Delivery', '${b['hours'] ?? ''}'].join(' · ');
     return Panel(
       padding: 0,
@@ -224,7 +225,6 @@ Future<void> book(BuildContext context, AppState app, Rec b, Rec item) async {
     return;
   }
   if (b['status'] != 'Open') return toast('This provider is closed right now', error: true);
-  const slots = ['09:00 AM', '10:30 AM', '11:30 AM', '01:00 PM', '03:30 PM', '05:00 PM'];
   var date = DateTime.now().add(const Duration(days: 1));
   var time = '10:30 AM';
   // Start with the address used last time.
@@ -252,6 +252,7 @@ Future<void> book(BuildContext context, AppState app, Rec b, Rec item) async {
               for (final s in slots) ChoiceChip(label: Text(s), selected: s == time, onSelected: (_) => set(() => time = s)),
             ]),
             const SizedBox(height: 12),
+            AddressPicker(app, address: address),
             TextField(controller: address, maxLines: 2, maxLength: 300, decoration: const InputDecoration(labelText: 'Address where the service is needed *')),
             FilledButton(
               onPressed: () => address.text.trim().isEmpty ? toast('Enter the address where the service is needed', error: true) : Navigator.pop(c, true),
@@ -281,6 +282,7 @@ class QtyBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final q = app.cart['${b['id']}']?['${item['id']}'] ?? 0;
+    if (q == 0 && item['stock'] != null && num0(item['stock']) <= 0) return StockAlertButton(app, item);
     if (q == 0) return OutlinedButton(onPressed: () => app.qty(b, item, 1), child: const Text('Add'));
     return Row(mainAxisSize: MainAxisSize.min, children: [
       IconButton(tooltip: 'Less', onPressed: () => app.qty(b, item, -1), icon: const Icon(Icons.remove_circle_outline)),
@@ -368,6 +370,7 @@ class ShopPage extends StatelessWidget {
                   },
                   child: Line('Phone (tap to copy)', '${b['contact'] ?? '—'}'),
                 ),
+                ContactRow(b['contact'], directions: b),
               ]),
             ),
             Heading(products ? 'Products' : 'Services'),
@@ -382,7 +385,7 @@ class ShopPage extends StatelessWidget {
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text('${item['name']}', style: const TextStyle(fontWeight: FontWeight.w800)),
-                      Text(money(item['price']), style: TextStyle(color: accent(context), fontWeight: FontWeight.w900)),
+                      PriceText(item),
                       Text(products ? 'Stock: ${item['stock'] ?? 0}' : '${item['duration'] ?? ''}', style: TextStyle(color: muted(context), fontSize: 12)),
                     ]),
                   ),
@@ -442,6 +445,7 @@ class ReviewList extends StatelessWidget {
                 Text('★' * ((r['rating'] as num?)?.toInt() ?? 0), style: const TextStyle(color: Colors.amber)),
               ]),
               Text('${r['comment']}'),
+              if (r['reply'] != null) ReplyBox('${r['reply']}'),
             ]),
           ),
       ]);
@@ -476,7 +480,7 @@ class ItemPage extends StatelessWidget {
             const SizedBox(height: 12),
             Row(children: [
               Expanded(child: Text('${item['name']}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900))),
-              Text(money(item['price']), style: TextStyle(fontSize: 18, color: accent(context), fontWeight: FontWeight.w900)),
+              PriceText(item, size: 18),
             ]),
             Text('at ${b['name']} · ${products ? 'Stock: ${item['stock'] ?? 0}' : '${item['duration'] ?? ''}'}', style: TextStyle(color: muted(context))),
             const SizedBox(height: 12),
@@ -532,7 +536,7 @@ class _SearchTabState extends State<SearchTab> {
                 Text('${b['name']}', style: TextStyle(color: muted(context))),
               ]),
             ),
-            Text(money(i['price']), style: TextStyle(color: accent(context), fontWeight: FontWeight.w900)),
+            PriceText(i),
           ]),
         ),
       if (q.isNotEmpty && shops.isEmpty && items.isEmpty) Empty('No results for "$q"'),
@@ -602,7 +606,7 @@ class _CartTabState extends State<CartTab> {
     for (final b in shops) {
       final id = '${b['id']}';
       final items = (b['items'] as List<Rec>).where((i) => app.cart[id]!.containsKey(i['id'])).toList();
-      var sub = items.fold(0.0, (s, i) => s + num0(i['price']) * app.cart[id]!['${i['id']}']!);
+      var sub = items.fold(0.0, (s, i) => s + priceOf(i) * app.cart[id]!['${i['id']}']!);
       if (delivers(b)) sub += num0(b['delivery_fee']);
       total += sub;
       cards.add(Panel(
@@ -612,7 +616,7 @@ class _CartTabState extends State<CartTab> {
             Row(children: [
               Photo(firstPhoto(i), emoji: itemEmoji(i), width: 44, height: 44, radius: 8),
               const SizedBox(width: 10),
-              Expanded(child: Text('${i['name']}\n${money(i['price'])} each')),
+              Expanded(child: Text('${i['name']}\n${money(priceOf(i))} each')),
               QtyBox(app, b, i),
             ]),
           const SizedBox(height: 8),
@@ -639,6 +643,7 @@ class _CartTabState extends State<CartTab> {
       if (shops.any(delivers))
         Panel(
           child: Column(children: [
+            AddressPicker(app, address: address, phone: phone),
             TextField(controller: address, maxLines: 2, decoration: const InputDecoration(labelText: 'Full Address *')),
             const SizedBox(height: 10),
             TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Contact Phone *')),
@@ -808,6 +813,10 @@ class _BuyerCardState extends State<BuyerCard> {
           const Divider(),
           if (booking) ...[
             if ('${r['address'] ?? ''}'.isNotEmpty) Line('Address', '${r['address']}'),
+            if (r['new_date'] != null) Line('Waiting for', 'the provider to accept ${r['new_date']} ${r['new_time']}'),
+            if (const ['Requested', 'Scheduled'].contains(r['status']))
+              OutlinedButton.icon(
+                  onPressed: () => reschedule(context, app, r), icon: const Icon(Icons.schedule, size: 18), label: const Text('Change date or time')),
           ] else ...[
             Line('Type', r['fulfillment'] == 'delivery' ? 'Delivery' : 'Pickup'),
             OrderItems(r['items'] as List? ?? const []),
@@ -815,6 +824,10 @@ class _BuyerCardState extends State<BuyerCard> {
           ],
           if (app.codes[r['id']] != null)
             CodeBox(booking ? 'SHOW TO PROVIDER' : (r['fulfillment'] == 'delivery' ? 'SHOW AT DOORSTEP' : 'SHOW TO MERCHANT'), app.codes[r['id']]!),
+          if ('${r['decline_reason'] ?? ''}'.isNotEmpty) Line('Declined', '${r['decline_reason']}'),
+          ContactRow(app.biz('${r['business_id']}')?['contact'], directions: app.biz('${r['business_id']}')),
+          if (!booking)
+            FilledButton.icon(onPressed: () => app.orderAgain(r), icon: const Icon(Icons.replay, size: 18), label: const Text('Order again')),
           TextButton.icon(
               onPressed: () => push(context, BillPage(app, r, booking)), icon: const Icon(Icons.receipt_long_outlined, size: 18), label: const Text('View Bill')),
         ],
@@ -842,6 +855,7 @@ class ProfileTab extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(child: Panel(onTap: () => push(context, SavedPage(app)), child: Line('Saved', '${app.saved.length}', bold: true))),
         ]),
+        Panel(onTap: () => push(context, AddressesPage(app)), child: Line('Saved addresses', '${app.addresses.length}', bold: true)),
       ]);
 }
 

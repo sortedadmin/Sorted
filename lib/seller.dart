@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 
 import 'api.dart';
 import 'bill.dart';
+import 'extras.dart';
 import 'buyer.dart';
 import 'locations.dart';
 import 'state.dart';
@@ -142,6 +143,14 @@ class Dashboard extends StatelessWidget {
           const SizedBox(width: 12),
           Stat('Total Orders', '${app.shopOrders.length + app.shopBookings.length}'),
         ]),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: OutlinedButton.icon(
+            onPressed: () => push(context, ReviewsPage(app)),
+            icon: const Icon(Icons.star_outline, size: 18),
+            label: Text('Reviews (${app.reviews.where((r) => mine.any((b) => b['id'] == r['business_id'])).length})'),
+          ),
+        ),
         for (final b in mine) ApprovalBanner(b),
         for (final b in mine.where((b) => approvalOf(b) == 'approved'))
           Padding(
@@ -464,7 +473,7 @@ class CatalogTab extends StatelessWidget {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('${i['name']}', style: const TextStyle(fontWeight: FontWeight.w800)),
-                Text('${money(i['price'])} · ${b['type'] == 'products' ? 'Stock: ${i['stock'] ?? 0}' : i['duration'] ?? ''}',
+                Text('${i['offer_price'] == null ? money(i['price']) : '${money(i['offer_price'])} offer (was ${money(i['price'])})'} · ${b['type'] == 'products' ? 'Stock: ${i['stock'] ?? 0}' : i['duration'] ?? ''}',
                     style: TextStyle(color: muted(context), fontSize: 12)),
               ]),
             ),
@@ -498,7 +507,8 @@ class _ItemFormState extends State<ItemForm> {
   late final name = TextEditingController(text: '${e['name'] ?? ''}'),
       price = TextEditingController(text: e['price'] == null ? '' : money(e['price']).substring(1)),
       detail = TextEditingController(text: '${(products ? e['stock'] : e['duration']) ?? (products ? 10 : '30 mins')}'),
-      desc = TextEditingController(text: '${e['description'] ?? ''}');
+      desc = TextEditingController(text: '${e['description'] ?? ''}'),
+      offer = TextEditingController(text: e['offer_price'] == null ? '' : money(e['offer_price']).substring(1));
   late String emoji = '${e['emoji'] ?? '📦'}';
   /// Saved photo links and newly picked photo bytes, in order.
   late final List<Object> photos = [...photosOf(e)];
@@ -507,6 +517,8 @@ class _ItemFormState extends State<ItemForm> {
   Future<void> save() async {
     final amount = num0(price.text);
     if (name.text.trim().isEmpty || amount <= 0) return toast('Name and price required', error: true);
+    final cut = offer.text.trim().isEmpty ? null : num0(offer.text);
+    if (cut != null && (cut <= 0 || cut >= amount)) return toast('The offer price must be lower than the price', error: true);
     final app = widget.app;
     setState(() => busy = true);
     final ok = await app.run(() async {
@@ -518,6 +530,7 @@ class _ItemFormState extends State<ItemForm> {
       final row = <String, dynamic>{
         'name': name.text.trim(),
         'price': amount,
+        'offer_price': cut,
         'stock': products ? (int.tryParse(detail.text.trim()) ?? 10) : null,
         'duration': products ? null : (detail.text.trim().isEmpty ? '30 mins' : detail.text.trim()),
         'description': about.isEmpty && !products ? '${name.text.trim()} service' : about,
@@ -580,6 +593,7 @@ class _ItemFormState extends State<ItemForm> {
             const SizedBox(height: 12),
             field(name, 'Name *'),
             field(price, 'Price (₹) *', type: const TextInputType.numberWithOptions(decimal: true)),
+            field(offer, 'Offer price (₹, optional)', type: const TextInputType.numberWithOptions(decimal: true)),
             field(detail, products ? 'Stock' : 'Duration', type: products ? TextInputType.number : null),
             field(desc, 'Description', lines: 3),
             FilledButton(onPressed: busy ? null : save, child: Text(busy ? 'Saving…' : 'Save')),
@@ -706,11 +720,7 @@ class _SellerCardState extends State<SellerCard> {
         Expanded(child: FilledButton(onPressed: () => setStatus(app, id, booking ? 'Scheduled' : 'Preparing', booking: booking), child: const Text('Accept'))),
         const SizedBox(width: 10),
         OutlinedButton(
-          onPressed: () async {
-            if (await confirm(context, 'Decline this ${booking ? 'booking' : 'order'}?', yes: 'Decline')) {
-              await setStatus(app, id, 'Cancelled', booking: booking);
-            }
-          },
+          onPressed: () => declineWithReason(context, app, r, booking),
           child: const Text('Decline', style: TextStyle(color: Color(0xFFF43F5E))),
         ),
       ]);
@@ -741,8 +751,22 @@ class _SellerCardState extends State<SellerCard> {
           booking ? '${r['date']} ${r['time']}' : '${delivery ? 'Delivery' : 'Pickup'} · ${ymd(created(r))} ${clock(created(r))}',
           style: TextStyle(color: muted(context), fontSize: 12),
         ),
+        if (booking && r['new_date'] != null) ...[
+          const SizedBox(height: 8),
+          Text('🕒 Buyer asks for ${r['new_date']} ${r['new_time']}', style: const TextStyle(fontWeight: FontWeight.w800)),
+          Wrap(spacing: 8, children: [
+            FilledButton(
+                onPressed: () => app.run(() async => app.api.rpc('answer_reschedule', {'p_id': id, 'p_accept': true}), 'New time accepted'),
+                child: const Text('Accept new time')),
+            OutlinedButton(
+                onPressed: () => app.run(() async => app.api.rpc('answer_reschedule', {'p_id': id, 'p_accept': false}), 'Kept the old time'),
+                child: const Text('Keep old time')),
+          ]),
+        ],
         if (open) ...[
           const Divider(),
+          ContactRow(booking || address == null ? r['customer_phone'] : (address['phone'] ?? r['customer_phone'])),
+          if ('${r['decline_reason'] ?? ''}'.isNotEmpty) Line('Declined', '${r['decline_reason']}'),
           Line('Phone', '${r['customer_phone'] ?? '—'}'),
           Line('Email', '${r['customer_email'] ?? '—'}'),
           if (booking && '${r['address'] ?? ''}'.isNotEmpty) Line('Address', '${r['address']}'),

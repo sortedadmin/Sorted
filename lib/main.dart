@@ -18,6 +18,7 @@ Future<void> main() async {
     anonKey: 'sb_publishable_afwF3oVbUVKmqT95ahqnrg_WJxZgErU',
   );
   final app = AppState(SupabaseApi(), await SharedPreferences.getInstance());
+  app.openShop = (id) => navigator.currentState?.push(MaterialPageRoute<void>(builder: (_) => ShopPage(app, id)));
   runApp(SortedApp(app));
   await app.start();
   await startPush(app);

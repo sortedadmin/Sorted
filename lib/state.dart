@@ -35,6 +35,9 @@ String clock(DateTime d) =>
     '${d.hour % 12 == 0 ? 12 : d.hour % 12}:${d.minute.toString().padLeft(2, '0')} ${d.hour < 12 ? 'AM' : 'PM'}';
 String newId() => List.generate(10, (_) => 'abcdefghijklmnopqrstuvwxyz0123456789'[Random.secure().nextInt(36)]).join();
 
+/// What the buyer pays: the offer price when there is one.
+double priceOf(Rec item) => num0(item['offer_price'] ?? item['price']);
+
 /// Shops saved before approvals existed count as approved.
 String approvalOf(Rec b) => '${b['approval'] ?? 'approved'}';
 
@@ -48,6 +51,9 @@ String friendlyError(Object e) {
   if (has('BLOCKED')) return 'Your account has been blocked. Contact SORTED support.';
   if (has('SHOP_NOT_AVAILABLE')) return 'This shop is not available right now.';
   if (has('TOO_MANY')) return 'You have sent too many reports today. Try again tomorrow.';
+  if (has('SAME_SLOT')) return 'That is already the booked time.';
+  if (has('BAD_STATUS')) return 'This has already changed. Pull down to refresh.';
+  if (has('items_offer_price_check')) return 'The offer price must be lower than the price.';
   if (has('TOO_LATE')) return 'It is too late to cancel this now.';
   if (has('INSUFFICIENT_STOCK')) return 'Not enough stock for one of the items.';
   if (has('SHOP_CLOSED')) return 'This shop is closed right now.';
@@ -87,6 +93,11 @@ class AppState extends ChangeNotifier {
   bool guest = false, recovering = false, loading = true, loadFailed = false;
   List<Rec> businesses = [], orders = [], bookings = [], notifications = [], reviews = [], categories = [];
   Map<String, String> codes = {};
+  List<Rec> addresses = [];
+  Set<String> stockAlerts = {}; // item ids the buyer is waiting for
+
+  /// Opens a shop from a notification; set by the app.
+  void Function(String bizId)? openShop;
 
   late String region, district, locality; // region is the Indian state
   late ThemeMode themeMode;
@@ -175,6 +186,8 @@ class AppState extends ChangeNotifier {
     bookings = [];
     notifications = [];
     codes = {};
+    addresses = [];
+    stockAlerts = {};
     cart = {};
     fulfilment = {};
     saved = {};
@@ -203,6 +216,11 @@ class AppState extends ChangeNotifier {
           api.select('notifications'),
           api.select('handover_codes'),
         ]);
+        if (!isOwner) {
+          final mine = await Future.wait([api.select('addresses', newestFirst: false), api.select('stock_alerts')]);
+          addresses = mine[0];
+          stockAlerts = {for (final a in mine[1]) '${a['item_id']}'};
+        }
         final fresh = p[2];
         // Announce notifications that arrived while the app is open.
         if (me != null && notifications.isNotEmpty || me != null && !loading) {
@@ -392,6 +410,28 @@ class AppState extends ChangeNotifier {
     changed();
   }
 
+  /// Puts a past order back in the cart, skipping what can't be bought now.
+  void orderAgain(Rec order) {
+    final b = biz('${order['business_id']}');
+    if (b == null || approvalOf(b) != 'approved') return toast('This shop is not available any more', error: true);
+    if (b['status'] != 'Open') return toast('This shop is closed right now', error: true);
+    final c = <String, int>{};
+    var missing = 0;
+    for (final line in (order['items'] as List? ?? []).cast<Map<dynamic, dynamic>>()) {
+      final found = (b['items'] as List<Rec>).where((i) => i['id'] == line['id']);
+      final want = num0(line['qty']).toInt();
+      final have = found.isEmpty ? 0 : (found.first['stock'] as int?) ?? want;
+      final q = min(want, have);
+      if (q < want) missing++;
+      if (q > 0) c['${line['id']}'] = q;
+    }
+    if (c.isEmpty) return toast('None of these items are available now', error: true);
+    cart['${b['id']}'] = c;
+    tab = 2;
+    changed();
+    toast(missing > 0 ? 'Added to cart. Some items are short or gone.' : 'Added to cart');
+  }
+
   Future<void> openNotification(Rec n) async {
     var link = n['link'] is Map ? n['link'] as Map : const {};
     var id = link['orderId']?.toString() ?? '';
@@ -413,6 +453,8 @@ class AppState extends ChangeNotifier {
     }
     _home();
     notifyListeners();
+    // A back-in-stock alert or a reply to a review opens that shop.
+    if (id.isEmpty && !isOwner && link['bizId'] != null && biz('${link['bizId']}') != null) openShop?.call('${link['bizId']}');
     await run(() => api.update('notifications', '${n['id']}', {'read': true}));
   }
 }

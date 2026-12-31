@@ -25,6 +25,7 @@ abstract class Api {
   Future<void> update(String table, String id, Rec row);
   Future<void> delete(String table, String id);
   Future<void> clearNotifications();
+  Future<void> removeStockAlert(String itemId);
   Future<String> upload(Uint8List bytes);
   void subscribe(void Function() onChange);
 }
@@ -98,6 +99,9 @@ class SupabaseApi implements Api {
     final r = await sb.from(table).delete().eq('id', id).select('id');
     if (r.isEmpty) throw Denied();
   }
+
+  @override
+  Future<void> removeStockAlert(String itemId) async => await sb.from('stock_alerts').delete().eq('user_id', userId!).eq('item_id', itemId);
 
   @override
   Future<void> clearNotifications() async {

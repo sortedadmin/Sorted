@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:share_plus/share_plus.dart';
 
 import 'api.dart';
+import 'extras.dart';
 import 'locations.dart';
 import 'state.dart';
 
@@ -401,6 +402,12 @@ class AccountSection extends StatelessWidget {
       ),
       ...extra,
       Panel(child: Column(children: [Line('Name', name), Line('Email', '${me['email']}'), Line('Mobile', '${me['mobile'] ?? '—'}')])),
+      Row(children: [
+        Expanded(child: OutlinedButton(onPressed: () => editProfile(context, app), child: const Text('Edit profile'))),
+        const SizedBox(width: 10),
+        Expanded(child: OutlinedButton(onPressed: () => changePassword(context, app), child: const Text('Password'))),
+      ]),
+      const SizedBox(height: 12),
       Panel(
         padding: 0,
         child: ExpansionTile(

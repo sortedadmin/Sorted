@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:app/api.dart';
+import 'package:app/extras.dart';
 import 'package:app/main.dart';
 import 'package:app/state.dart';
 import 'package:flutter/material.dart';
@@ -37,7 +38,8 @@ class FakeApi implements Api {
     return switch (table) {
       'businesses' => [biz('b1', 'products', 'Grocery'), biz('b2', 'services', 'Repairs')],
       'items' => [
-          {'id': 'i1', 'business_id': 'b1', 'name': 'Basmati rice 5 kg', 'price': 450, 'stock': 3, 'emoji': '📦', 'photos': <String>[]},
+          {'id': 'i1', 'business_id': 'b1', 'name': 'Basmati rice 5 kg', 'price': 450, 'stock': 3, 'offer_price': 400, 'emoji': '📦', 'photos': <String>[]},
+          {'id': 'i2', 'business_id': 'b1', 'name': 'Sold out dal', 'price': 90, 'stock': 0, 'emoji': '📦', 'photos': <String>[]},
           {'id': 's1', 'business_id': 'b2', 'name': 'Fan repair', 'price': 200, 'duration': '45 mins', 'emoji': '🔧', 'photos': <String>[]},
         ],
       'reviews' => [
@@ -52,6 +54,9 @@ class FakeApi implements Api {
         ],
       'notifications' => [
           {'id': 'n1', 'title': 'Order update', 'message': 'Ready', 'read': false, 'link': {'orderId': 'o-2'}, 'created_at': now}
+        ],
+      'addresses' => [
+          {'id': 'a1', 'label': 'Home', 'address': 'Ward 9, near school', 'phone': '7777777777'}
         ],
       'handover_codes' => [
           {'order_id': 'o-2', 'code': '1234'}
@@ -87,6 +92,8 @@ class FakeApi implements Api {
   Future<void> delete(String table, String id) async => calls.add('delete $table');
   @override
   Future<void> clearNotifications() async {}
+  @override
+  Future<void> removeStockAlert(String itemId) async => calls.add('delete stock_alerts');
   @override
   Future<String> upload(Uint8List bytes) async => 'x';
   @override
@@ -216,6 +223,82 @@ void main() {
     expect(api.calls, contains('submit_report'));
     app.businesses.first['approval'] = 'pending';
     expect(app.nearby.length, 1);
+    await finish(t);
+  });
+
+  testWidgets('buyer: contact, offers, alerts, addresses, order again, profile', (t) async {
+    final opened = <String>[];
+    opener = (u) async {
+      opened.add('$u');
+      return true;
+    };
+    await boot(t);
+    await app.login('asha@example.com', 'secret1');
+    await t.pumpAndSettle();
+    await tap(t, find.text('PRODUCTS'));
+    await tap(t, find.text('Grocery'));
+    await tap(t, find.text('A fairly long business name for products'));
+    await tap(t, find.text('Call'));
+    await tap(t, find.text('WhatsApp'));
+    await tap(t, find.text('Directions'));
+    expect(opened[0], 'tel:+919999999999');
+    expect(opened[1], 'https://wa.me/919999999999');
+    expect(opened[2], contains('google.com/maps'));
+    await tap(t, find.text('Notify me'));
+    expect(api.calls, contains('insert stock_alerts'));
+    await back(t);
+    await back(t);
+    await back(t);
+    await tap(t, tab('Orders'));
+    await tap(t, find.text('Corner Store'));
+    await tap(t, find.text('Order again'));
+    expect(app.tab, 2);
+    expect(app.cart['b1'], {'i1': 2});
+    expect(find.textContaining('₹400 each'), findsOneWidget);
+    await tap(t, find.textContaining('Delivery +'));
+    await tap(t, find.text('Home').first);
+    expect(find.text('Ward 9, near school'), findsOneWidget);
+    await tap(t, tab('Profile'));
+    await tap(t, find.text('Edit profile'));
+    await t.enterText(find.widgetWithText(TextField, 'Mobile'), '9123456780');
+    await tap(t, find.text('Save'));
+    expect(api.calls, contains('update profiles'));
+    await tap(t, find.text('Password'));
+    await t.enterText(find.widgetWithText(TextField, 'Current password'), 'secret1');
+    await t.enterText(find.widgetWithText(TextField, 'New password'), 'secret2');
+    await t.enterText(find.widgetWithText(TextField, 'New password again'), 'secret2');
+    await tap(t, find.text('Change'));
+    expect(api.calls, contains('password'));
+    await tap(t, find.text('Saved addresses'));
+    await tap(t, find.text('Add address'));
+    await tap(t, find.text('Cancel'));
+    await back(t);
+    app.showServices = true;
+    app.tab = 3;
+    app.changed();
+    await t.pumpAndSettle();
+    await tap(t, find.text('Fix It'));
+    await tap(t, find.text('Change date or time'));
+    await tap(t, find.text('Ask for this time'));
+    expect(api.calls, contains('request_reschedule'));
+    await finish(t);
+  });
+
+  testWidgets('seller: decline with a reason and reply to a review', (t) async {
+    await boot(t);
+    await app.login('owner@example.com', 'secret1');
+    await t.pumpAndSettle();
+    await tap(t, find.text('Reviews (1)'));
+    await tap(t, find.text('Reply'));
+    await t.enterText(find.byType(TextField), 'Thank you');
+    await tap(t, find.text('Save'));
+    expect(api.calls, contains('reply_review'));
+    await back(t);
+    await tap(t, tab('Orders'));
+    await tap(t, find.text('Decline'));
+    await tap(t, find.text('Out of stock'));
+    await tap(t, find.text('Decline').last);
+    expect(api.calls, contains('decline'));
     await finish(t);
   });
 
