@@ -289,8 +289,8 @@ void main() {
     app.changed();
     await t.pumpAndSettle();
     await tap(t, find.text('Fix It'));
-    await tap(t, find.text('Change date or time'));
-    await tap(t, find.text('Ask for this time'));
+    await tap(t, find.text('Change date'));
+    await tap(t, find.text('Ask for this day'));
     expect(api.calls, contains('request_reschedule'));
     await finish(t);
   });
@@ -330,7 +330,7 @@ void main() {
     await app.login('owner@example.com', 'secret1');
     await t.pumpAndSettle();
     app.bookings = [
-      {...app.bookings.first, 'id': 'k9', 'status': 'Requested', 'time': '', 'preference': 'Afternoon'}
+      {...app.shopBookings.first, 'id': 'k9', 'status': 'Requested', 'time': '', 'preference': 'Afternoon'}
     ];
     app.showServices = true;
     app.changed();
