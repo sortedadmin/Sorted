@@ -254,7 +254,7 @@ void main() {
     await tap(t, find.text('A fairly long business name for products'));
     await tap(t, find.byTooltip('Call'));
     await tap(t, find.byTooltip('WhatsApp'));
-    await tap(t, find.byTooltip('Directions'));
+    await tap(t, find.text('Tap for directions'));
     expect(opened[0], 'tel:+919999999999');
     expect(opened[1], 'https://wa.me/919999999999');
     expect(opened[2], contains('destination=21.63%2C85.58'));
