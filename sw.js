@@ -1,8 +1,13 @@
-const CACHE_NAME = 'sorted-cache-v22';
+const CACHE_NAME = 'sorted-cache-v23';
 const APP_SHELL = [
   './',
   './index.html',
   './manifest.json',
+  './home-mascot.png',
+  './home-bags.png',
+  './home-tech.png',
+  './DMSans-Medium.ttf',
+  './DMSans-Bold.ttf',
   './icon-192.png',
   './icon-512.png',
   './icon-maskable-192.png',

@@ -266,6 +266,74 @@ try{applyTheme(JSON.parse(localStorage.getItem('sorted.theme'))||'dark');}catch(
     --tint:228,228,231;--tint2:255,255,255;--topbar:rgba(255,255,255,0.97);
   }
   :root[data-theme=light] .bottomnav{box-shadow:0 -4px 20px rgba(0,0,0,0.08);}
+  /* ── HOME ── */
+  @font-face{font-family:'SortedHome';src:url('DMSans-Medium.ttf');font-weight:100 600;font-display:swap;}
+  @font-face{font-family:'SortedHome';src:url('DMSans-Bold.ttf');font-weight:700 900;font-display:swap;}
+  :root{--h-bg:#0B0C0F;--h-ink:#eafbef;--h-soft:#b7d6c0;--h-green:#2fd353;--h-tile:#11241a;--h-wave:#183524;--h-line:#22432f;--h-card:#15171a;--h-cardline:#27272a;}
+  :root[data-theme=light]{--h-bg:#fff;--h-ink:#06452c;--h-soft:#24543f;--h-green:#0f9d22;--h-tile:#e6f9e6;--h-wave:#c4f0c4;--h-line:#cdeecd;--h-card:#fff;--h-cardline:#e4e4e7;}
+  #app:has(.home),#app:has(.home) .bottomnav{background:var(--h-bg);}
+  .topbar-home{background:var(--h-bg);border:0;backdrop-filter:none;}
+  .topbar-home .logo{font-family:'SortedHome',sans-serif;font-size:26px;color:var(--h-ink);}
+  .topbar-home .logo span{color:var(--h-ink);}
+  .topbar-home .badge-hyper{display:none;}
+  .topbar-home .loc-btn{margin-left:auto;background:var(--h-tile);border:1px solid var(--h-line);color:var(--h-ink);font:700 13px 'SortedHome',sans-serif;padding:8px 14px;max-width:170px;}
+  .topbar-home .bell-btn{background:none;color:var(--h-ink);}
+  .topbar-home .bell-btn svg{width:25px;height:25px;}
+  .topbar-home .bell-dot{background:#e5182b;color:#fff;width:auto;min-width:17px;height:17px;padding:0 4px;}
+  .home{container-type:inline-size;background:var(--h-bg);font-family:'SortedHome',sans-serif;color:var(--h-ink);}
+  .home button{color:inherit;font-family:inherit;text-align:left;}
+  .home-in{--u:calc(100cqw / 852);padding:0 calc(18*var(--u)) calc(24*var(--u));}
+  .h-banner{display:block;position:relative;width:100%;height:calc(336*var(--u));border-radius:calc(28*var(--u));overflow:hidden;background:var(--h-tile);padding:0;}
+  .h-banner img{position:absolute;right:calc(-26*var(--u));bottom:0;width:calc(586*var(--u));height:calc(336*var(--u));}
+  .h-banner .txt{position:absolute;left:calc(25*var(--u));top:calc(52*var(--u));width:calc(440*var(--u));}
+  .h-banner b{display:block;font-weight:800;font-size:calc(47*var(--u));line-height:1.24;letter-spacing:-.02em;white-space:nowrap;}
+  .h-banner span{display:block;margin-top:calc(16*var(--u));font-weight:600;font-size:max(10px,calc(25*var(--u)));line-height:1.3;width:calc(350*var(--u));}
+  .h-banner svg{position:absolute;left:calc(390*var(--u));top:calc(34*var(--u));width:calc(56*var(--u));color:var(--h-green);}
+  .h-two{display:grid;grid-template-columns:1fr 1fr;gap:calc(17*var(--u));margin-top:calc(50*var(--u));}
+  .home .h-big{position:relative;height:calc(355*var(--u));border-radius:calc(28*var(--u));border:1px solid var(--h-line);background:var(--h-tile);overflow:hidden;padding:0;}
+  .h-big .wave{position:absolute;left:0;right:0;bottom:0;width:100%;height:50%;}
+  .h-big .ic{position:absolute;left:calc(28*var(--u));top:calc(15*var(--u));width:calc(105*var(--u));height:calc(92*var(--u));border-radius:calc(20*var(--u));background:linear-gradient(145deg,#22b32e,#0d8a1c);color:#fff;display:flex;align-items:center;justify-content:center;}
+  .h-big .ic svg{width:calc(62*var(--u));height:calc(62*var(--u));}
+  .h-big b{position:absolute;left:calc(28*var(--u));top:calc(112*var(--u));font-weight:800;font-size:calc(40*var(--u));}
+  .h-big small{position:absolute;left:calc(28*var(--u));top:calc(163*var(--u));right:calc(8*var(--u));font-weight:600;font-size:max(9.5px,calc(23*var(--u)));line-height:1.15;color:var(--h-soft);}
+  .h-big .go{position:absolute;right:calc(18*var(--u));top:calc(118*var(--u));width:calc(48*var(--u));height:calc(48*var(--u));border-radius:50%;background:#8fe68f;color:#06452c;display:flex;align-items:center;justify-content:center;}
+  .h-big .go svg{width:calc(28*var(--u));height:calc(28*var(--u));}
+  .h-big img{position:absolute;bottom:0;}
+  .h-big img.bags{left:calc(48*var(--u));bottom:calc(6*var(--u));width:calc(307*var(--u));}
+  .h-big img.tech{right:calc(8*var(--u));width:calc(310*var(--u));}
+  .h-head{display:flex;justify-content:space-between;align-items:center;margin:calc(26*var(--u)) 0 calc(14*var(--u));}
+  .h-head h3{margin:0;font-weight:800;font-size:calc(32*var(--u));}
+  .home .h-head button{display:flex;align-items:center;gap:calc(8*var(--u));color:var(--h-green);font-weight:800;font-size:max(11px,calc(25*var(--u)));padding:0;}
+  .h-head button svg{width:calc(28*var(--u));height:calc(28*var(--u));}
+  .h-quick{display:grid;grid-template-columns:repeat(6,1fr);gap:calc(10*var(--u));}
+  .home .h-q{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(8*var(--u));min-height:calc(133*var(--u));border-radius:calc(20*var(--u));background:var(--h-tile);border:1px solid var(--h-line);padding:2px;text-align:center;font-weight:700;font-size:max(8.5px,calc(18.5*var(--u)));line-height:1.12;}
+  .h-q svg{width:calc(52*var(--u));height:calc(52*var(--u));color:var(--h-green);flex-shrink:0;}
+  .h-pop{display:flex;align-items:flex-start;gap:calc(13*var(--u));overflow-x:auto;}
+  .h-pop.all{flex-wrap:wrap;}
+  .h-shop{flex:0 0 calc((100% - 26*var(--u)) / 3);min-width:0;border-radius:calc(20*var(--u));background:var(--h-card);border:1px solid var(--h-cardline);overflow:hidden;cursor:pointer;padding-bottom:calc(12*var(--u));}
+  .h-shop .pic{position:relative;height:calc(136*var(--u));background:var(--h-tile);}
+  .home .h-heart{position:absolute;right:calc(6*var(--u));top:calc(6*var(--u));width:calc(48*var(--u));height:calc(48*var(--u));border-radius:50%;background:rgba(255,255,255,.93);color:#334155;display:flex;align-items:center;justify-content:center;padding:0;}
+  .home .h-heart.on{color:#e5182b;}
+  .h-heart svg{width:calc(30*var(--u));height:calc(30*var(--u));}
+  .h-heart.on svg{fill:currentColor;}
+  .h-ver{position:absolute;left:calc(6*var(--u));bottom:calc(5*var(--u));display:flex;align-items:center;gap:calc(5*var(--u));background:#0f8a1e;color:#fff;border-radius:999px;padding:calc(4*var(--u)) calc(11*var(--u));font-weight:700;font-size:max(9px,calc(18*var(--u)));}
+  .h-ver svg{width:calc(20*var(--u));height:calc(20*var(--u));}
+  .h-shop h4{margin:calc(10*var(--u)) calc(12*var(--u)) calc(6*var(--u));font-weight:800;font-size:max(11px,calc(22*var(--u)));line-height:1.15;}
+  .h-shop p{display:flex;align-items:center;gap:calc(8*var(--u));margin:calc(5*var(--u)) calc(12*var(--u)) 0;font-size:max(9.5px,calc(19*var(--u)));color:var(--h-soft);white-space:nowrap;overflow:hidden;}
+  .h-shop p svg{width:calc(22*var(--u));height:calc(22*var(--u));color:#f5b301;flex-shrink:0;}
+  .h-none{font-size:12px;color:var(--h-soft);padding:14px 0;}
+  .home .h-reg{position:relative;display:flex;align-items:center;gap:calc(30*var(--u));width:100%;min-height:calc(110*var(--u));margin-top:calc(28*var(--u));border-radius:calc(22*var(--u));background:var(--h-tile);border:1px solid var(--h-line);overflow:hidden;padding:0 calc(20*var(--u)) 0 calc(32*var(--u));}
+  .h-reg>svg{width:calc(68*var(--u));height:calc(68*var(--u));color:var(--h-green);flex-shrink:0;}
+  .h-reg .t{position:relative;z-index:1;flex:1;min-width:0;}
+  .h-reg .t b{display:block;font-weight:800;font-size:max(11px,calc(26*var(--u)));}
+  .h-reg .t small{font-size:max(9.5px,calc(22*var(--u)));color:var(--h-soft);}
+  .h-reg .awn{position:absolute;right:calc(170*var(--u));bottom:calc(-8*var(--u));width:calc(160*var(--u));height:calc(74*var(--u));transform:skewX(-28deg);opacity:.45;background:repeating-linear-gradient(90deg,#22a836 0 calc(22*var(--u)),transparent 0 calc(44*var(--u)));border-radius:0 0 calc(20*var(--u)) calc(20*var(--u));}
+  .h-reg .btn{position:relative;z-index:1;display:flex;align-items:center;gap:calc(10*var(--u));background:#06452c;color:#fff;border-radius:999px;padding:calc(18*var(--u)) calc(22*var(--u));font-weight:700;font-size:max(10px,calc(22*var(--u)));white-space:nowrap;}
+  .h-reg .btn svg{width:calc(24*var(--u));height:calc(24*var(--u));}
+  .bottomnav .nav-btn{min-width:56px;border-bottom:3px solid transparent;}
+  .bottomnav .nav-btn.active{border-bottom-color:var(--accent);}
+  .bottomnav .nav-btn svg{width:23px;height:23px;}
+  .bottomnav .nav-btn span{font-size:11px;}
   </style>
 </head>
 <body>
@@ -2199,9 +2267,10 @@ function renderAuth(){
 function renderTopbar(){
   const email=currentUserEmail();
   const uc=unreadCount(email);
-  return`<div class="topbar"><div class="topbar-row">
+  const home=st.view==='customer'&&st.cTab==='home'&&!st.cBizId&&!st.cType&&!st.cItemDetail;
+  return`<div class="topbar ${home?'topbar-home':''}"><div class="topbar-row">
     <button class="logo" onclick="st.cBizId=null;st.cType=null;st.cCategory=null;st.cItemDetail=null;st.cTab='home';render()"><span class="g">SOR</span><span>TED</span><span class="badge-hyper">Hyperlocal</span></button>
-    <button class="loc-btn" onclick="st.locDraft={district:st.locationDistrict,locality:st.locationLocality};st.showLocationModal=true;render()">${I.pin}<span>${esc(customerLocationLabel())}</span></button>
+    <button class="loc-btn" onclick="st.locDraft={district:st.locationDistrict,locality:st.locationLocality};st.showLocationModal=true;render()">${I.pin}<span>${esc(home?(st.locationLocality||st.locationDistrict||'Keonjhar'):customerLocationLabel())}</span>${home?' ▾':''}</button>
     <button class="bell-btn" onclick="st.showNotifications=true;render()">${I.bell}${uc>0?`<span class="bell-dot">${uc}</span>`:''}</button>
   </div></div>`;
 }
@@ -2226,39 +2295,62 @@ function renderCustomer(){
   return renderHome();
 }
 
+const hi=(d,extra='')=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${d}</svg>`;
+const HI={
+  arrow:hi('<path d="M4 12h16M13 5l7 7-7 7"/>','style="stroke-width:2.6"'),
+  cart:hi('<path d="M2 3h3l2.6 12h11L21 7H6"/><path d="M8 11h12M12 7v8M16 7v8"/><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/>'),
+  wrench:hi('<path fill="currentColor" stroke="none" d="M21.7 6.3a6 6 0 0 1-7.8 7.6L7 20.8a2.6 2.6 0 0 1-3.7-3.7l6.9-6.9a6 6 0 0 1 7.6-7.8L14 6.2 15 9l2.8 1Z"/>'),
+  food:hi('<path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3"/><path fill="currentColor" d="M18 3c-3 2-3 8-2 11h2v7Z"/>'),
+  health:hi('<circle cx="12" cy="12" r="9.5"/><path d="M10 7h4v3h3v4h-3v3h-4v-3H7v-4h3Z"/>'),
+  house:hi('<path fill="currentColor" d="M2 11 12 3l10 8-1.4 1.6L19 11.4V21h-5v-6h-4v6H5v-9.6l-1.6 1.2Z"/>'),
+  car:hi('<path fill="currentColor" d="M5 11l2-5h10l2 5 2 1v6h-2v2h-3v-2H8v2H5v-2H3v-6Zm2.4 0h9.2l-1.2-3H8.6Z"/>'),
+  cap:hi('<path d="m2 9 10-5 10 5-10 5Z"/><path d="M6 11v5c3 3 9 3 12 0v-5M22 9v6"/>'),
+  lotus:hi('<path d="M12 19c-4-3-4-10 0-14 4 4 4 11 0 14Z"/><path d="M12 19c-6 1-10-3-10-9 5 0 9 3 10 9ZM12 19c6 1 10-3 10-9-5 0-9 3-10 9Z"/>'),
+  more:hi('<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/>'),
+  store:hi('<path d="M3 9l1.5-5h15L21 9a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0Z"/><path d="M5 12v9h14v-9M9 21v-5h6v5"/>'),
+  heart:hi('<path d="M12 20S3 14.5 3 8.5A4.6 4.6 0 0 1 12 6a4.6 4.6 0 0 1 9 2.500C21 14.500 12 20 12 20Z"/>'),
+  check:hi('<circle cx="12" cy="12" r="10" fill="#fff" stroke="none"/><path d="m7 12 3.500 3.500L17 9" stroke="#0f8a1e" stroke-width="3"/>'),
+  pin:hi('<path fill="currentColor" stroke="none" d="M12 2a8 8 0 0 0-8 8c0 6 8 12 8 12s8-6 8-12a8 8 0 0 0-8-8Zm0 11a3 3 0 1 1 0-6 3 3 0 0 1 0 6Z"/>'),
+  star:hi('<path fill="currentColor" d="m12 2.500 2.9 6 6.6.9-4.8 4.600 1.200 6.500-5.900-3.200-5.900 3.200 1.200-6.500-4.8-4.600 6.600-.9Z"/>'),
+};
+const QUICK=[['food','Food &<br>Restaurants','products','Food'],['health','Healthcare','products','Pharmacy'],['house','Home<br>Services','services','Home Services'],['car','Vehicles','services','Automotive'],['cap','Tutoring','services','Education'],['lotus','Beauty &<br>Wellness','services','Beauty']];
+function openHomeCat(type,cat){st.cType=type;st.cCategory=cat;render();window.scrollTo(0,0);}
+function registerShop(){
+  if(cSession()){
+    if(!window.confirm('A shop needs its own seller account with a different email. Log out and create one?'))return;
+    logout();
+  }
+  st.view='auth';st.authScreen='signup';st.authRole='owner';st.authError='';render();
+}
+function homeSave(id){if(!requireCustomerLogin())return;toggleFav(id);}
 function renderHome(){
-  const visibleBusinesses=customerVisibleBusinesses();
-  const featured=visibleBusinesses.filter(b=>b.premium);
-  return`<div class="section">
-    <div class="search-wrap" style="margin:0 0 14px;">
-      <input type="text" data-f="search" placeholder="Search items, salons, plumbers..." value="${esc(st.cSearchTerm)}" oninput="st.cSearchTerm=this.value;st.cTab='search';render()">
-      <span class="search-icon">${I.search}</span>
+  const all=customerVisibleBusinesses();
+  const popular=[...all].sort((a,b)=>(b.premium?1:0)-(a.premium?1:0)||(b.rating*b.reviewsCount)-(a.rating*a.reviewsCount));
+  const wave=`<svg class="wave" viewBox="0 0 100 50" preserveAspectRatio="none" aria-hidden="true"><path fill="var(--h-wave)" d="M0 14C25 4 38 30 62 26S88 8 100 2V50H0Z"/></svg>`;
+  const big=(type,title,text,icon,pic)=>`<button class="h-big" onclick="openHomeCat('${type}',null)">${wave}<span class="ic">${icon}</span><b>${title}</b><small>${text}</small><span class="go">${HI.arrow}</span>${pic}</button>`;
+  const extra=st.showAllCats?['products','services'].flatMap(t=>st.categories[t].filter(c=>!QUICK.some(q=>q[2]===t&&q[3]===c)).map(c=>`<button class="h-q" onclick="openHomeCat('${t}','${esc(c)}')">${HI.more}${esc(c)}</button>`)).join(''):'';
+  const card=b=>{const saved=isFav(b.id);return`<div class="h-shop" onclick="st.cBizId='${b.id}';render()">
+    <div class="pic">${coverImgHtml(b)}<button class="h-heart ${saved?'on':''}" aria-label="Save shop" onclick="event.stopPropagation();homeSave('${b.id}')">${HI.heart}</button>${isCertified(b)?`<span class="h-ver">${HI.check}Verified</span>`:''}</div>
+    <h4>${esc(b.name)}</h4>
+    <p>${HI.pin}${esc(b.locality||b.district)}</p>
+    <p>${HI.star}${b.reviewsCount?`${b.rating} (${b.reviewsCount})`:'New'}</p>
+  </div>`;};
+  return`<div class="home"><div class="home-in">
+    <button class="h-banner" onclick="registerShop()">
+      <img src="home-mascot.png" alt="">
+      <div class="txt"><b>Support Local.<br>Grow Together.</b><span>Start your business on SORTED — no prime location needed!</span></div>
+      <svg viewBox="0 0 30 30" aria-hidden="true" stroke="currentColor" stroke-width="3.500" stroke-linecap="round" fill="none"><path d="M5 13 8 3M11 17 22 6M14 24l13-4"/></svg>
+    </button>
+    <div class="h-two">
+      ${big('products','Products','Find and buy from<br>local businesses.',HI.cart,'<img class="bags" src="home-bags.png" alt="">')}
+      ${big('services','Services','Find people who<br>can get things done.',HI.wrench,'<img class="tech" src="home-tech.png" alt="">')}
     </div>
-    <div class="hero"><span class="tag">Hyperlocal • Zero Delay</span><h2>Your Neighborhood Sorted.</h2><p>Reserve goods for pickup or delivery. Book local service professionals.</p></div>
-    <div class="section-title">Explore</div>
-    <div class="grid2">
-      <button class="cat-card" onclick="st.cType='products';st.cCategory=null;render()"><div class="icon">${I.bag}</div><span class="ov">Explore</span><h4>PRODUCTS</h4><p>Reserve for pickup/delivery</p></button>
-      <button class="cat-card" onclick="st.cType='services';st.cCategory=null;render()"><div class="icon">${I.brief}</div><span class="ov">Explore</span><h4>SERVICES</h4><p>Book local professionals</p></button>
-    </div>
-    ${featured.length?`
-    <div style="display:flex;justify-content:space-between;align-items:center;margin:18px 0 10px;">
-      <div class="section-title" style="margin:0;">Featured</div>
-      <span style="display:flex;align-items:center;gap:4px;font-size:10px;font-weight:700;color:var(--accent);background:var(--green-dim);padding:3px 8px;border-radius:999px;">${I.sparkle} VIP</span>
-    </div>
-    ${featured.map(b=>`<div class="biz-feature" onclick="st.cBizId='${b.id}';render()">
-      <div class="cover">${coverImgHtml(b)}</div>
-      <div class="feat-tag">${I.award} FEATURED</div>
-      <div class="feat-meta">${esc(b.hours)}</div>
-      <div class="body"><div style="min-width:0;"><div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;"><h4>${esc(b.name)}</h4>${certTick(b)}<span class="cat-pill">${esc(b.category)}</span></div><p>${esc(b.description)}</p></div>
-      <div class="rate-box"><div class="num">${I.star}${b.reviewsCount?b.rating:'New'}</div><span class="cnt">${b.reviewsCount} reviews</span></div></div>
-    </div>`).join('')}`:''}
-    ${visibleBusinesses.length?`<div class="section-title">Businesses near ${esc(st.locationLocality||st.locationDistrict)}</div>
-    ${visibleBusinesses.map(b=>`<div class="biz-row" onclick="st.cBizId='${b.id}';render()">
-      <div class="thumb">${thumbImgHtml(b)}</div>
-      <div class="info"><h4>${esc(b.name)}</h4><p class="sub">${esc(b.category)}</p><span class="status-open">● ${esc(b.status)}</span></div>
-      <div class="star-rate">${I.star}${b.reviewsCount?b.rating:'New'}</div>
-    </div>`).join('')}`:`<div class="empty-state" style="padding:40px 0;"><div style="font-size:32px;margin-bottom:10px;">🏪</div><strong style="color:var(--soft);display:block;">No businesses yet</strong></div>`}
-  </div>`;
+    <div class="h-head"><h3>Quick Access</h3><button onclick="st.showAllCats=!st.showAllCats;render()">${st.showAllCats?'Show Less':'See All'} ${HI.arrow}</button></div>
+    <div class="h-quick">${QUICK.map(([ic,label,t,c])=>`<button class="h-q" onclick="openHomeCat('${t}','${c}')">${HI[ic]}<span>${label}</span></button>`).join('')}${extra}</div>
+    <div class="h-head"><h3>Popular Near You</h3>${popular.length>3?`<button onclick="st.showAllShops=!st.showAllShops;render()">${st.showAllShops?'Show Less':'See All'} ${HI.arrow}</button>`:''}</div>
+    ${popular.length?`<div class="h-pop ${st.showAllShops?'all':''}">${(st.showAllShops?popular:popular.slice(0,8)).map(card).join('')}</div>`:`<div class="h-none">No shops near ${esc(st.locationLocality||st.locationDistrict||'you')} yet.</div>`}
+    <button class="h-reg" onclick="registerShop()">${HI.store}<span class="awn"></span><span class="t"><b>Get your own verified shop</b><small>Register now</small></span><span class="btn">Register Now ${HI.arrow}</span></button>
+  </div></div>`;
 }
 
 function renderProductsBrowse(){
@@ -3094,16 +3186,16 @@ function renderBottomNav(){
   const oNewCount=oEmail?newOrderCount(oEmail):0;
   if(st.view==='customer'){
     if(!s)return`<div class="bottomnav">
-      <button class="nav-btn ${st.cTab==='home'&&!st.cBizId&&!st.cType?'active':''}" onclick="st.cBizId=null;st.cType=null;st.cCategory=null;st.cItemDetail=null;st.cTab='home';render()">${I.bag}<span>Home</span></button>
-      <button class="nav-btn ${st.cTab==='search'?'active':''}" onclick="st.cBizId=null;st.cTab='search';render()">${I.search}<span>Search</span></button>
+      <button class="nav-btn ${st.cTab==='home'&&!st.cBizId&&!st.cType?'active':''}" onclick="st.cBizId=null;st.cType=null;st.cCategory=null;st.cItemDetail=null;st.cTab='home';render()">${HI.house}<span>Home</span></button>
+      <button class="nav-btn ${st.cTab==='search'?'active':''}" onclick="st.cBizId=null;st.cTab='search';render()">${hi('<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>')}<span>Search</span></button>
       <button class="nav-btn" onclick="st.view='auth';st.authScreen='login';render()">${I.user}<span>Log In</span></button>
     </div>`;
     return`<div class="bottomnav">
-      <button class="nav-btn ${st.cTab==='home'&&!st.cBizId&&!st.cType?'active':''}" onclick="st.cBizId=null;st.cType=null;st.cCategory=null;st.cItemDetail=null;st.cTab='home';render()">${I.bag}<span>Home</span></button>
-      <button class="nav-btn ${st.cTab==='search'?'active':''}" onclick="st.cBizId=null;st.cTab='search';render()">${I.search}<span>Search</span></button>
-      <button class="nav-btn ${st.cTab==='cart'?'active':''}" style="position:relative;" onclick="st.cBizId=null;st.cTab='cart';render()">${I.tag}${cartCount>0?`<span class="nav-badge">${cartCount}</span>`:''}<span>Cart</span></button>
-      <button class="nav-btn ${st.cTab==='orders'?'active':''}" onclick="st.cBizId=null;st.cTab='orders';render()">${I.checkC}<span>Orders</span></button>
-      <button class="nav-btn ${['profile','favorites'].includes(st.cTab)?'active':''}" onclick="st.cBizId=null;st.cTab='profile';render()">${I.shield}<span>Profile</span></button>
+      <button class="nav-btn ${st.cTab==='home'&&!st.cBizId&&!st.cType?'active':''}" onclick="st.cBizId=null;st.cType=null;st.cCategory=null;st.cItemDetail=null;st.cTab='home';render()">${HI.house}<span>Home</span></button>
+      <button class="nav-btn ${st.cTab==='search'?'active':''}" onclick="st.cBizId=null;st.cTab='search';render()">${hi('<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>')}<span>Search</span></button>
+      <button class="nav-btn ${st.cTab==='cart'?'active':''}" style="position:relative;" onclick="st.cBizId=null;st.cTab='cart';render()">${hi('<path d="M2 3h3l2.6 12h11L21 7H6"/><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/>')}${cartCount>0?`<span class="nav-badge">${cartCount}</span>`:''}<span>Cart</span></button>
+      <button class="nav-btn ${st.cTab==='orders'?'active':''}" onclick="st.cBizId=null;st.cTab='orders';render()">${hi('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2.5h6V4M9 11h6M9 15h4"/>')}<span>Orders</span></button>
+      <button class="nav-btn ${['profile','favorites'].includes(st.cTab)?'active':''}" onclick="st.cBizId=null;st.cTab='profile';render()">${hi('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.500-6 8-6s8 2 8 6"/>')}<span>Profile</span></button>
     </div>`;
   }
   if(st.view==='owner'){
