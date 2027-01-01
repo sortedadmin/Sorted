@@ -28,6 +28,10 @@ abstract class Api {
   Future<void> removeStockAlert(String itemId);
   Future<String> upload(Uint8List bytes);
   void subscribe(void Function() onChange);
+  /// Papers go to a private store; returns the path there.
+  Future<String> uploadDoc(Uint8List bytes);
+  Future<Uint8List> downloadDoc(String path);
+  Future<void> saveDoc(Rec row);
 }
 
 class Denied implements Exception {
@@ -52,7 +56,7 @@ class SupabaseApi implements Api {
   @override
   Future<List<Rec>> select(String table, {bool newestFirst = true}) async {
     final q = sb.from(table).select();
-    if (table == 'categories' || table == 'handover_codes') return List<Rec>.from(await q);
+    if (table == 'categories' || table == 'handover_codes' || table == 'business_docs') return List<Rec>.from(await q);
     return List<Rec>.from(await q.order('created_at', ascending: !newestFirst));
   }
 
@@ -113,6 +117,22 @@ class SupabaseApi implements Api {
     final path = '$userId/${DateTime.now().microsecondsSinceEpoch}.jpg';
     await sb.storage.from('photos').uploadBinary(path, bytes, fileOptions: const FileOptions(contentType: 'image/jpeg'));
     return sb.storage.from('photos').getPublicUrl(path);
+  }
+
+  @override
+  Future<String> uploadDoc(Uint8List bytes) async {
+    final path = '$userId/${DateTime.now().microsecondsSinceEpoch}.jpg';
+    await sb.storage.from('documents').uploadBinary(path, bytes, fileOptions: const FileOptions(contentType: 'image/jpeg'));
+    return path;
+  }
+
+  @override
+  Future<Uint8List> downloadDoc(String path) => sb.storage.from('documents').download(path);
+
+  @override
+  Future<void> saveDoc(Rec row) async {
+    final r = await sb.from('business_docs').upsert(row, onConflict: 'business_id,kind').select('id');
+    if (r.isEmpty) throw Denied();
   }
 
   @override

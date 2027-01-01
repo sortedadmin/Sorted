@@ -9,6 +9,7 @@ import 'booking.dart';
 import 'extras.dart';
 import 'buyer.dart';
 import 'locations.dart';
+import 'shop.dart';
 import 'state.dart';
 import 'ui.dart';
 
@@ -153,6 +154,7 @@ class Dashboard extends StatelessWidget {
           ),
         ),
         for (final b in mine) ApprovalBanner(b),
+        for (final b in mine) DocsBanner(b, onAdd: () => push(context, BusinessForm(app, edit: b))),
         for (final b in mine.where((b) => approvalOf(b) == 'approved'))
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
@@ -312,7 +314,29 @@ class _BusinessFormState extends State<BusinessForm> {
       hours = text('hours', '09:00 AM – 09:00 PM'),
       fee = text('delivery_fee', '40'),
       perDay = text('daily_limit', '1'),
-      newCategory = TextEditingController();
+      newCategory = TextEditingController(),
+      tagline = text('tagline'),
+      fssai = text('fssai_no'),
+      drug = text('drug_no'),
+      gst = text('gst_no');
+  late String colour = '${e['theme'] ?? 'green'}';
+  late String logo = '${e['logo_image'] ?? ''}';
+  late bool showPhoto = '${e['seller_photo'] ?? ''}'.isNotEmpty;
+  Uint8List? newLogo;
+  final papers = <String, Uint8List>{}; // picked now, uploaded on Save
+
+  bool uploaded(String kind) => widget.app.docs.any((d) => d['business_id'] == e['id'] && d['kind'] == kind);
+
+  Future<void> takePaper(String kind, ImageSource source) async {
+    final bytes = await docPicker(source);
+    if (bytes != null && mounted) setState(() => papers[kind] = bytes);
+  }
+
+  Widget paper(String kind, String label) => OutlinedButton.icon(
+        onPressed: () => takePaper(kind, ImageSource.gallery),
+        icon: const Icon(Icons.upload_file_outlined),
+        label: Text(papers.containsKey(kind) ? 'Selected ✓' : (uploaded(kind) ? 'Uploaded ✓' : label)),
+      );
   late String type = '${e['type'] ?? 'products'}';
   late String region = india.containsKey(e['state']) ? '${e['state']}' : widget.app.region;
   late String district = (india[region] ?? const []).contains(e['district']) ? '${e['district']}' : (e['district'] == null && widget.app.region == region ? widget.app.district : '');
@@ -343,6 +367,17 @@ class _BusinessFormState extends State<BusinessForm> {
     }
     final limit = int.tryParse(perDay.text.trim()) ?? 0;
     if (type == 'services' && (limit < 1 || limit > 100)) return toast('Bookings per day must be 1 to 100', error: true);
+    final need = docFields(type, cat);
+    String tidy(TextEditingController c) => c.text.replaceAll(RegExp(r'\s+'), '').toUpperCase();
+    final numbers = {'fssai_no': tidy(fssai), 'gst_no': tidy(gst), 'drug_no': drug.text.trim()};
+    if (numbers['fssai_no']!.isNotEmpty && !RegExp(r'^\d{14}$').hasMatch(numbers['fssai_no']!)) return toast('The FSSAI number has 14 digits', error: true);
+    if (numbers['gst_no']!.isNotEmpty && !RegExp(r'^[A-Z0-9-]{10,25}$').hasMatch(numbers['gst_no']!)) return toast('Check the GST or Udyam number', error: true);
+    if (numbers['drug_no']!.isNotEmpty && numbers['drug_no']!.length < 4) return toast('Check the drug licence number', error: true);
+    if (widget.edit == null) {
+      for (final (_, key, label) in need) {
+        if (numbers[key]!.isEmpty) return toast('Enter: $label', error: true);
+      }
+    }
     setState(() => busy = true);
     final ok = await app.run(() async {
       if (category == addNew) {
@@ -368,21 +403,37 @@ class _BusinessFormState extends State<BusinessForm> {
         'delivery_enabled': type == 'products' && delivery,
         'delivery_fee': type == 'products' && delivery ? num0(fee.text) : 0,
         if (cover != null) 'cover_image': await app.api.upload(cover!),
+        'theme': colour,
+        'tagline': tagline.text.trim().isEmpty ? null : tagline.text.trim(),
+        'logo_image': newLogo != null ? await app.api.upload(newLogo!) : (logo.isEmpty ? null : logo),
+        for (final n in numbers.entries) n.key: n.value.isEmpty ? null : n.value,
       };
+      final bizId = widget.edit != null ? '${e['id']}' : 'bus_${newId()}';
       if (widget.edit != null) {
         await app.api.update('businesses', '${e['id']}', row);
       } else {
-        final id = 'bus_${newId()}';
         await app.api.insert('businesses', {
-          'id': id,
+          'id': bizId,
           'owner_id': app.me!['id'],
           'distance': '0.1 km',
           'status': 'Open',
           'cover_emoji': type == 'products' ? '🛍️' : '🛠️',
           ...row,
         });
-        app.activeBizId = id;
+        app.activeBizId = bizId;
       }
+      final paths = <String, String>{for (final d in app.docs) if (d['business_id'] == bizId) '${d['kind']}': '${d['path']}'};
+      for (final entry in papers.entries) {
+        paths[entry.key] = await app.api.uploadDoc(entry.value);
+        await app.api.saveDoc({'business_id': bizId, 'kind': entry.key, 'path': paths[entry.key], 'uploaded_at': DateTime.now().toUtc().toIso8601String()});
+      }
+      // Only the chosen photo gets a public copy.
+      final old = '${e['seller_photo'] ?? ''}';
+      String? public = showPhoto && old.isNotEmpty ? old : null;
+      if (showPhoto && paths['photo'] != null && (papers['photo'] != null || public == null)) {
+        public = await app.api.upload(papers['photo'] ?? await app.api.downloadDoc(paths['photo']!));
+      }
+      if (public != (old.isEmpty ? null : old)) await app.api.update('businesses', bizId, {'seller_photo': public});
     }, widget.edit == null ? 'Sent for approval. We will tell you when it is live.' : 'Saved');
     if (!mounted) return;
     setState(() => busy = false);
@@ -451,6 +502,54 @@ class _BusinessFormState extends State<BusinessForm> {
               SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Offer delivery'), value: delivery, onChanged: (v) => setState(() => delivery = v)),
               if (delivery) field(fee, 'Delivery fee (₹)', type: TextInputType.number),
             ],
+            const Heading('Shop look'),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final c in shopColors.entries)
+                IconButton(
+                  tooltip: c.value.$1,
+                  style: IconButton.styleFrom(backgroundColor: c.value.$2, foregroundColor: Colors.black),
+                  icon: Icon(colour == c.key ? Icons.check : null),
+                  onPressed: () => setState(() => colour = c.key),
+                ),
+            ]),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: () async {
+                final bytes = await pickPhoto();
+                if (bytes != null && mounted) setState(() => newLogo = bytes);
+              },
+              icon: const Icon(Icons.account_circle_outlined),
+              label: Text(newLogo != null ? 'Logo selected ✓' : (logo.isEmpty ? 'Logo (optional)' : 'Change logo')),
+            ),
+            if (logo.isNotEmpty || newLogo != null)
+              TextButton(
+                  onPressed: () => setState(() {
+                        logo = '';
+                        newLogo = null;
+                      }),
+                  child: const Text('Remove logo')),
+            const SizedBox(height: 10),
+            TextField(controller: tagline, maxLength: 60, decoration: const InputDecoration(labelText: 'Tagline (shown beside an odd product)')),
+            const Heading('Verification'),
+            for (final (kind, key, label) in docFields(type, category == addNew ? newCategory.text : (category ?? options.first))) ...[
+              field(key == 'fssai_no' ? fssai : (key == 'drug_no' ? drug : gst), label),
+              paper(kind, 'Upload certificate photo'),
+              const SizedBox(height: 12),
+            ],
+            OutlinedButton.icon(
+              onPressed: () => takePaper('photo', ImageSource.camera),
+              icon: const Icon(Icons.photo_camera_outlined),
+              label: Text(papers.containsKey('photo') ? 'Photo taken ✓' : (uploaded('photo') ? 'Your photo ✓ (retake)' : 'Take your photo, for the blue tick')),
+            ),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Show my photo on my shop page'),
+              value: showPhoto,
+              onChanged: (v) => setState(() => showPhoto = v!),
+            ),
+            Text('Documents and your photo are used only to verify your shop. Only SORTED\'s admin can see them, unless you choose to show your photo. Ask SORTED to delete them at any time.',
+                style: TextStyle(color: muted(context), fontSize: 12)),
+            const SizedBox(height: 12),
             FilledButton(onPressed: busy ? null : save, child: Text(busy ? 'Saving…' : 'Save')),
           ]),
         ),

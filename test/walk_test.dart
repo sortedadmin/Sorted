@@ -5,6 +5,7 @@ import 'package:app/api.dart';
 import 'package:app/booking.dart';
 import 'package:app/extras.dart';
 import 'package:app/main.dart';
+import 'package:app/shop.dart';
 import 'package:app/state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -99,6 +100,16 @@ class FakeApi implements Api {
   Future<void> removeStockAlert(String itemId) async => calls.add('delete stock_alerts');
   @override
   Future<String> upload(Uint8List bytes) async => 'x';
+  @override
+  Future<String> uploadDoc(Uint8List bytes) async {
+    calls.add('upload doc');
+    return 'o1/x.jpg';
+  }
+
+  @override
+  Future<Uint8List> downloadDoc(String path) async => Uint8List(1);
+  @override
+  Future<void> saveDoc(Rec row) async => calls.add('save ${row['kind']}');
   @override
   void subscribe(void Function() onChange) {}
 }
@@ -342,6 +353,42 @@ void main() {
     expect(api.calls, contains('accept_booking'));
     expect(slotText(const TimeOfDay(hour: 0, minute: 5)), '12:05 AM');
     expect(slotAt('2027-01-02', '12:00 PM'), DateTime(2027, 1, 2, 12));
+    await finish(t);
+  });
+
+  testWidgets('shop look, verification and the blue tick', (t) async {
+    docPicker = (source) async => Uint8List(1);
+    final food = {'type': 'products', 'category': 'Food', 'docs_deadline': '2099-01-01'};
+    expect(missingDocs(food), ['FSSAI licence number (14 digits)']);
+    expect(missingDocs({...food, 'fssai_no': '12345678901234', 'docs_deadline': '2000-01-01'}).length, 1);
+    expect(isCertified({'certified_until': '2000-01-01'}), false);
+    await boot(t);
+    await app.login('asha@example.com', 'secret1');
+    await t.pumpAndSettle();
+    app.businesses.first.addAll({'theme': 'pink', 'certified_until': '2099-01-01', 'fssai_no': '12345678901234', 'tagline': 'Fresh every day'});
+    app.changed();
+    await tap(t, find.text('PRODUCTS'));
+    await tap(t, find.text('Grocery'));
+    await tap(t, find.text('A fairly long business name for products'));
+    await tap(t, find.byTooltip('Sorted Certified'));
+    expect(find.textContaining('paid membership'), findsOneWidget);
+    await tap(t, find.text('OK'));
+    expect(find.text('FSSAI: 12345678901234'), findsOneWidget);
+    await finish(t);
+  });
+
+  testWidgets('seller adds papers', (t) async {
+    docPicker = (source) async => Uint8List(1);
+    await boot(t);
+    await app.login('owner@example.com', 'secret1');
+    await t.pumpAndSettle();
+    await tap(t, find.text('Add now'));
+    await t.scrollUntilVisible(find.widgetWithText(TextField, 'GSTIN, GST enrolment or Udyam number'), 200, scrollable: find.byType(Scrollable).first);
+    await t.enterText(find.widgetWithText(TextField, 'GSTIN, GST enrolment or Udyam number'), 'udyam-od-01-0000001');
+    await tap(t, find.text('Take your photo, for the blue tick'));
+    await tap(t, find.text('Save'));
+    expect(api.calls, contains('save photo'));
+    expect(api.calls, contains('update businesses'));
     await finish(t);
   });
 

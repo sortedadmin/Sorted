@@ -144,6 +144,8 @@ class Receipt extends StatelessWidget {
           centre('${r['business_name']}', bold: true, size: 17),
           if (shop != null) centre([shop['address'], shop['locality'], shop['district']].where((x) => '${x ?? ''}'.isNotEmpty).join(', ')),
           if ('${shop?['contact'] ?? ''}'.isNotEmpty) centre('Ph: ${shop!['contact']}'),
+          for (final (label, key) in const [('GST/Reg', 'gst_no'), ('FSSAI', 'fssai_no'), ('Drug Lic', 'drug_no')])
+            if ('${shop?[key] ?? ''}'.isNotEmpty) centre('$label: ${shop![key]}'),
           rule,
           centre(booking ? 'SERVICE BILL' : 'BILL', bold: true),
           rule,

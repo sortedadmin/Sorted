@@ -99,6 +99,7 @@ class AppState extends ChangeNotifier {
   Map<String, String> codes = {};
   List<Rec> addresses = [];
   Set<String> stockAlerts = {}; // item ids the buyer is waiting for
+  List<Rec> docs = []; // the seller's uploaded papers
 
   /// Opens a shop from a notification; set by the app.
   void Function(String bizId)? openShop;
@@ -192,6 +193,7 @@ class AppState extends ChangeNotifier {
     codes = {};
     addresses = [];
     stockAlerts = {};
+    docs = [];
     cart = {};
     fulfilment = {};
     saved = {};
@@ -225,6 +227,7 @@ class AppState extends ChangeNotifier {
           addresses = mine[0];
           stockAlerts = {for (final a in mine[1]) '${a['item_id']}'};
         }
+        if (isOwner) docs = await api.select('business_docs');
         final fresh = p[2];
         // Announce notifications that arrived while the app is open.
         if (me != null && notifications.isNotEmpty || me != null && !loading) {

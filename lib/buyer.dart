@@ -1,13 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'api.dart';
 import 'bill.dart';
 import 'booking.dart';
 import 'extras.dart';
+import 'shop.dart';
 import 'state.dart';
 import 'tiles.dart';
 import 'ui.dart';
@@ -89,7 +89,7 @@ class BizRow extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${b['name']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+              Row(children: [Flexible(child: Text('${b['name']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))), CertTick(b, size: 16)]),
               Text('${b['category']}', style: TextStyle(color: muted(context))),
               Pill('${b['status']}'),
             ]),
@@ -116,7 +116,7 @@ class BizTile extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         AspectRatio(aspectRatio: 16 / 9, child: Photo(b['cover_image'] as String?, emoji: '${b['cover_emoji'] ?? '🏪'}', radius: 0)),
         ListTile(
-          title: Text('${b['name']}', style: const TextStyle(fontWeight: FontWeight.w800)),
+          title: Row(children: [Flexible(child: Text('${b['name']}', style: const TextStyle(fontWeight: FontWeight.w800))), CertTick(b, size: 16)]),
           subtitle: Text(sub),
           trailing: Text('★ ${ratingText(b)}', style: const TextStyle(fontWeight: FontWeight.w800)),
         ),
@@ -282,7 +282,9 @@ class ShopPage extends StatelessWidget {
         final products = b['type'] == 'products';
         final reviews = app.reviews.where((r) => r['business_id'] == bizId && r['item_id'] == null).toList();
         final saved = app.saved.contains(bizId);
-        return Scaffold(
+        return Theme(
+          data: shopTheme(context, b['theme']),
+          child: Builder(builder: (context) => Scaffold(
           appBar: AppBar(title: Text('${b['name']}'), actions: [
             IconButton(
               tooltip: 'Share',
@@ -329,34 +331,16 @@ class ShopPage extends StatelessWidget {
               ),
               const SizedBox(height: 12),
             ],
-            Row(children: [
-              Expanded(child: Text('${b['name']}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900))),
-              Pill('${b['status']}'),
-            ]),
-            if ('${b['description'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text('${b['description']}')),
-            const SizedBox(height: 8),
-            Panel(
-              child: Column(children: [
-                Line('Rating', '★ ${ratingText(b)} (${b['reviews_count'] ?? 0})'),
-                Line('Hours', '${b['hours'] ?? '—'}'),
-                Line('Address', [b['address'], b['locality'], b['district']].where((x) => '${x ?? ''}'.isNotEmpty).join(', ')),
-                InkWell(
-                  onTap: () {
-                    Clipboard.setData(ClipboardData(text: '${b['contact'] ?? ''}'));
-                    toast('Phone number copied');
-                  },
-                  child: Line('Phone (tap to copy)', '${b['contact'] ?? '—'}'),
-                ),
-                ContactRow(b['contact'], directions: b),
-              ]),
-            ),
+            ShopHeader(b, rating: '${ratingText(b)} (${b['reviews_count'] ?? 0})'),
+            if (products) Text(b['delivery_enabled'] == true ? 'Delivery +${money(b['delivery_fee'])}' : 'Self-pickup only', style: TextStyle(color: muted(context), fontSize: 12)),
             Heading(products ? 'Products' : 'Services'),
             if (items.isEmpty) const Empty('Nothing listed yet.'),
-            ItemGrid(app, [for (final item in items) (b, item)]),
+            ItemGrid(app, [for (final item in items) (b, item)],
+                tagline: '${b['tagline'] ?? ''}'.isEmpty ? 'Thanks for shopping local' : '${b['tagline']}'),
             const SizedBox(height: 10),
             ReviewList(app, bizId, null, reviews),
           ]),
-        );
+        )));
       });
 }
 

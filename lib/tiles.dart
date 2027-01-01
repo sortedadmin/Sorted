@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'api.dart';
 import 'buyer.dart';
 import 'extras.dart';
+import 'shop.dart';
 import 'state.dart';
 import 'ui.dart';
 
@@ -45,7 +46,8 @@ class SaveHeart extends StatelessWidget {
 
 /// Two compact tiles to a row. Each entry is a shop and one of its items.
 class ItemGrid extends StatelessWidget {
-  const ItemGrid(this.app, this.entries, {super.key, this.showShop = false});
+  const ItemGrid(this.app, this.entries, {super.key, this.showShop = false, this.tagline});
+  final String? tagline; // shown beside an odd last tile
   final AppState app;
   final List<(Rec, Rec)> entries;
   final bool showShop;
@@ -54,6 +56,7 @@ class ItemGrid extends StatelessWidget {
         final width = (box.maxWidth - 10) / 2;
         return Wrap(spacing: 10, runSpacing: 10, children: [
           for (final (b, i) in entries) SizedBox(width: width, child: ItemTile(app, b, i, showShop: showShop)),
+          if (tagline != null && entries.length.isOdd) SizedBox(width: width, child: TaglineTile(tagline!)),
         ]);
       });
 }
