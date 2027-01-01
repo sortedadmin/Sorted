@@ -52,6 +52,9 @@ class FakeApi implements Api {
           {'state': 'Odisha', 'district': 'Keonjhar', 'day': now.substring(0, 10), 'count': 2, 'amount': 940}
         ],
       'admin_announce' => 5,
+      'admin_docs' => [
+          {'kind': 'gst', 'path': 'u/x.pdf', 'uploaded_at': now}
+        ],
       _ => null,
     };
   }
@@ -66,6 +69,8 @@ class FakeApi implements Api {
       ];
   @override
   Future<void> markRead(String id) async => calls.add('read');
+  @override
+  Future<String> docUrl(String path) async => 'https://example.invalid/$path';
   @override
   void subscribe(void Function() onChange) {}
 }
@@ -169,13 +174,17 @@ void main() {
     await tap(t, find.text('Reject'));
     await t.enterText(find.byType(TextField), 'Blurry photo');
     await tap(t, find.text('OK'));
-    await tap(t, find.text('View items'));
+    await tap(t, find.text('Documents and items'));
     await tap(t, find.byTooltip('Remove item'));
     await tap(t, find.text('Remove'));
     expect(api.calls, contains('admin_delete_item'));
     await back(t);
     await tap(t, tab('Shops'));
     await tap(t, find.text('A fairly long shop name approved'));
+    expect(find.text('Copy PDF link'), findsOneWidget);
+    await tap(t, find.text('Give blue tick'));
+    await tap(t, find.text('OK'));
+    expect(api.calls, contains('admin_certify'));
     await tap(t, find.text('Featured on home'));
     expect(api.calls, contains('admin_feature'));
     await back(t);

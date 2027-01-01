@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'api.dart';
 import 'locations.dart';
+import 'papers.dart';
 import 'state.dart';
 import 'ui.dart';
 
@@ -41,13 +42,15 @@ class ApprovalsTab extends StatelessWidget {
               const SizedBox(height: 8),
               Text('${s['name']}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
               ...shopDetails(s),
+              Info('FSSAI no.', s['fssai_no']),
+              Info('GST/Udyam', s['gst_no']),
               const SizedBox(height: 10),
               if (app.working.contains(s['id'])) const Saving() else Row(children: [
                 Expanded(child: FilledButton(onPressed: () => app.setApproval(s, 'approved', 'Shop approved'), child: const Text('Approve'))),
                 const SizedBox(width: 10),
                 Expanded(child: OutlinedButton(onPressed: () => reject(context, app, s), child: const Text('Reject', style: TextStyle(color: rose)))),
               ]),
-              TextButton(onPressed: () => push(context, ShopDetail(app, '${s['id']}')), child: const Text('View items')),
+              TextButton(onPressed: () => push(context, ShopDetail(app, '${s['id']}')), child: const Text('Documents and items')),
             ]),
           ),
       ]),
@@ -120,7 +123,7 @@ class _ShopsTabState extends State<ShopsTab> {
             child: Row(children: [
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('${s['name']}${s['premium'] == true ? '  ⭐' : ''}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                  Text('${s['name']}${isCertified(s) ? '  ✔️' : ''}${s['premium'] == true ? '  ⭐' : ''}', style: const TextStyle(fontWeight: FontWeight.w800)),
                   Text('${s['category']} · ${s['district']}', style: TextStyle(color: muted(context), fontSize: 12)),
                 ]),
               ),
@@ -172,6 +175,7 @@ class _ShopDetailState extends State<ShopDetail> {
             Row(children: [Pill(approval), const SizedBox(width: 8), Expanded(child: Text('${s['review_note'] ?? ''}'))]),
             const SizedBox(height: 10),
             Panel(child: Column(children: shopDetails(s))),
+            Papers(app, s),
             if (approval == 'approved')
               SwitchListTile(
                 title: const Text('Featured on home'),

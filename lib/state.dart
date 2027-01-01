@@ -30,6 +30,8 @@ String friendlyError(Object e) {
   if (m.contains('NOT_ALLOWED')) return 'This account is not an admin.';
   if (m.contains('invalid_credentials') || m.contains('Invalid login')) return 'Invalid email or password.';
   if (m.contains('email_not_confirmed')) return 'Please confirm your email first. Check your inbox.';
+  if (m.contains('PHOTO_NEEDED')) return 'The seller has not sent a photo yet.';
+  if (m.contains('PAST_DATE')) return 'Pick a date from today onwards.';
   if (m.contains('EMPTY')) return 'Write a title and a message.';
   if (m.contains('SocketException') || m.contains('ClientException') || m.contains('Failed host lookup')) {
     return 'No connection. Reconnect and try again.';

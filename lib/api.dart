@@ -15,6 +15,9 @@ abstract class Api {
   Future<List<Rec>> notifications();
   Future<void> markRead(String id);
   void subscribe(void Function() onChange);
+
+  /// A link to a seller's private paper that stops working after 10 minutes.
+  Future<String> docUrl(String path);
 }
 
 class SupabaseApi implements Api {
@@ -39,6 +42,8 @@ class SupabaseApi implements Api {
       List<Rec>.from(await sb.from('notifications').select().eq('user_id', userId!).order('created_at', ascending: false).limit(50));
   @override
   Future<void> markRead(String id) async => await sb.from('notifications').update({'read': true}).eq('id', id);
+  @override
+  Future<String> docUrl(String path) => sb.storage.from('documents').createSignedUrl(path, 600);
   @override
   void subscribe(void Function() onChange) {
     sb.channel('admin').onPostgresChanges(event: PostgresChangeEvent.all, schema: 'public', callback: (_) => onChange()).subscribe();
