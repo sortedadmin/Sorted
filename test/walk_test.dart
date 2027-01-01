@@ -212,7 +212,7 @@ void main() {
   testWidgets('location covers every state', (t) async {
     await boot(t);
     await tap(t, find.text('Continue as Guest'));
-    await tap(t, find.byIcon(Icons.location_on_outlined));
+    await tap(t, find.byIcon(Icons.keyboard_arrow_down));
     await tap(t, find.text('Odisha'));
     await t.enterText(find.widgetWithText(TextField, 'Search State'), 'kerala');
     await t.pumpAndSettle();
