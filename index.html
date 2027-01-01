@@ -199,6 +199,15 @@ try{applyTheme(JSON.parse(localStorage.getItem('sorted.theme'))||'dark');}catch(
   .lightbox-close{position:absolute;top:14px;right:14px;padding:8px;border-radius:999px;background:rgba(255,255,255,0.1);}
   .lightbox-nav{position:absolute;top:50%;transform:translateY(-50%);padding:10px;border-radius:999px;background:rgba(255,255,255,0.1);}
   .remove-photo{font-size:10px;font-weight:700;color:var(--rose);margin-top:5px;display:inline-block;cursor:pointer;}
+  .shop-card{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px;}
+  .shop-card h2{font-size:18px;font-weight:900;color:var(--strong);margin:0;}
+  .shop-card p{font-size:11px;color:var(--muted);margin:3px 0 0;}
+  .shop-logo{width:56px;height:56px;flex:none;border-radius:50%;object-fit:cover;}
+  .shop-address{display:flex;align-items:center;gap:10px;margin-top:8px;background:var(--green-dim);border-radius:14px;padding:10px 12px;font-size:12px;}
+  .shop-address>a,.shop-address>div{flex:1;min-width:0;display:flex;align-items:center;gap:8px;color:var(--text);text-decoration:none;}
+  .shop-address em{display:block;font-style:normal;font-size:10px;color:var(--accent);}
+  .tagline-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;border-radius:14px;padding:14px;background:var(--green-dim2);color:var(--accent);font-family:Georgia,serif;font-size:17px;}
+  .shop-page .btn-green,.shop-page .tile-btn{color:var(--on-green,#000);}
   .upload-box{display:flex;align-items:center;justify-content:center;width:100%;height:96px;border-radius:12px;border:2px dashed var(--line);background:rgba(var(--tint),0.6);overflow:hidden;position:relative;cursor:pointer;}
   .upload-box img{width:100%;height:100%;object-fit:cover;}
   .upload-box span{font-size:11px;color:var(--muted2);font-weight:600;}
@@ -318,7 +327,8 @@ async function load(){
   if(u)[orders,bookings,notifs,codes]=await Promise.all([
     q('orders'), q('bookings'), q('notifications'), sb.from('handover_codes').select('*')
   ]).then(a=>a.map(ok));
-  let addresses=[],alerts=[];
+  let addresses=[],alerts=[],docs=[];
+  if(u)docs=ok(await sb.from('business_docs').select('business_id,kind,path'));
   if(u)[addresses,alerts]=await Promise.all([sb.from('addresses').select('*').order('created_at'), sb.from('stock_alerts').select('item_id')]).then(a=>a.map(ok));
   // Only the buyer can read a handover code; sellers get an empty list.
   const codeOf={};
@@ -326,7 +336,7 @@ async function load(){
   const reviewMap={};
   reviews.forEach(r=>(reviewMap[r.item_id||r.business_id]??=[]).push({id:r.id,customerName:r.customer_name,rating:r.rating,comment:r.comment,reply:r.reply||''}));
   return {
-    businesses:biz.map(b=>({id:b.id,ownerEmail:u&&b.owner_id===u.id?u.email:'',name:b.name,description:b.description,type:b.type,category:b.category,rating:Number(b.rating),reviewsCount:b.reviews_count,distance:b.distance,status:b.status,state:b.state,district:b.district,locality:b.locality,address:b.address,contact:b.contact,hours:b.hours,premium:b.premium,deliveryEnabled:b.delivery_enabled,deliveryFee:Number(b.delivery_fee),coverImage:b.cover_image,coverEmoji:b.cover_emoji,ownerId:b.owner_id,approval:b.approval||'approved',reviewNote:b.review_note||'',lat:b.lat,lng:b.lng,mapUrl:b.map_url||'',dailyLimit:b.daily_limit||1,items:items.filter(i=>i.business_id===b.id).map(toItem)})),
+    businesses:biz.map(b=>({id:b.id,ownerEmail:u&&b.owner_id===u.id?u.email:'',name:b.name,description:b.description,type:b.type,category:b.category,rating:Number(b.rating),reviewsCount:b.reviews_count,distance:b.distance,status:b.status,state:b.state,district:b.district,locality:b.locality,address:b.address,contact:b.contact,hours:b.hours,premium:b.premium,deliveryEnabled:b.delivery_enabled,deliveryFee:Number(b.delivery_fee),coverImage:b.cover_image,coverEmoji:b.cover_emoji,ownerId:b.owner_id,approval:b.approval||'approved',reviewNote:b.review_note||'',lat:b.lat,lng:b.lng,mapUrl:b.map_url||'',dailyLimit:b.daily_limit||1,theme:b.theme||'green',logoImage:b.logo_image||'',tagline:b.tagline||'',fssaiNo:b.fssai_no||'',gstNo:b.gst_no||'',drugNo:b.drug_no||'',sellerPhoto:b.seller_photo||'',certifiedUntil:b.certified_until||'',docsDeadline:b.docs_deadline||'',docs:docs.filter(d=>d.business_id===b.id).map(d=>({kind:d.kind,path:d.path})),items:items.filter(i=>i.business_id===b.id).map(toItem)})),
     reservations:orders.map(r=>({...common(r),code:codeOf[r.id]||'',items:r.items,subtotal:Number(r.subtotal),deliveryFee:Number(r.delivery_fee),total:Number(r.total),fulfillment:r.fulfillment,deliveryAddress:r.delivery_address,declineReason:r.decline_reason||''})),
     bookings:bookings.map(r=>({...common(r),code:codeOf[r.id]||'',svcId:r.service_id,svcName:r.service_name,price:Number(r.price),duration:r.duration,date:r.date,time:r.time,address:r.address||'',declineReason:r.decline_reason||'',newDate:r.new_date||'',newTime:r.new_time||'',preference:r.preference||'',timeBySeller:!!r.time_by_seller})),
     reviews:reviewMap,
@@ -338,9 +348,36 @@ async function load(){
 
 async function saveBiz(b,isNew){
   b.coverImage=await upload(b.coverImage);
-  const row={name:b.name,description:b.description||'',type:b.type,category:b.category,distance:b.distance,status:b.status,state:b.state||'Odisha',district:b.district||'',locality:b.locality||'',address:b.address||'',contact:b.contact||'',hours:b.hours||'',delivery_enabled:!!b.deliveryEnabled,delivery_fee:b.deliveryFee||0,cover_image:b.coverImage,cover_emoji:b.coverEmoji||'🏪',lat:b.lat??null,lng:b.lng??null,map_url:b.mapUrl||null,daily_limit:b.dailyLimit||1};
+  b.logoImage=await upload(b.logoImage)||'';
+  const row={name:b.name,description:b.description||'',type:b.type,category:b.category,distance:b.distance,status:b.status,state:b.state||'Odisha',district:b.district||'',locality:b.locality||'',address:b.address||'',contact:b.contact||'',hours:b.hours||'',delivery_enabled:!!b.deliveryEnabled,delivery_fee:b.deliveryFee||0,cover_image:b.coverImage,cover_emoji:b.coverEmoji||'🏪',lat:b.lat??null,lng:b.lng??null,map_url:b.mapUrl||null,daily_limit:b.dailyLimit||1,theme:b.theme||'green',logo_image:b.logoImage||null,tagline:b.tagline||null,fssai_no:b.fssaiNo||null,gst_no:b.gstNo||null,drug_no:b.drugNo||null};
   if(isNew){ const u=await currentUser(); changed(await sb.from('businesses').insert({id:b.id,owner_id:u.id,...row}).select('id')); }
   else changed(await sb.from('businesses').update(row).eq('id',b.id).select('id'));
+  await saveDocs(b);
+}
+
+// Documents go to a private bucket; only the seller's chosen photo gets a public copy.
+async function saveDocs(b){
+  const u=await currentUser();
+  for(const [kind,f] of Object.entries(b.newDocs||{})){
+    const blob=typeof f==='string'?await (await fetch(f)).blob():f;
+    const ext=blob.type==='application/pdf'?'pdf':blob.type==='image/png'?'png':blob.type==='image/webp'?'webp':'jpg';
+    const path=`${u.id}/${crypto.randomUUID()}.${ext}`;
+    ok(await sb.storage.from('documents').upload(path,blob,{contentType:blob.type||'image/jpeg'}));
+    changed(await sb.from('business_docs').upsert({business_id:b.id,kind,path,uploaded_at:new Date().toISOString()},{onConflict:'business_id,kind'}).select('id'));
+    b.docs=[...(b.docs||[]).filter(d=>d.kind!==kind),{kind,path}];
+  }
+  const fresh=b.newDocs?.photo;b.newDocs=null;
+  if(b.showPhoto===undefined)return;
+  let url=b.showPhoto?b.sellerPhoto||null:null;
+  const doc=(b.docs||[]).find(d=>d.kind==='photo');
+  if(b.showPhoto&&doc&&(fresh||!url)){
+    const blob=fresh?await (await fetch(fresh)).blob():ok(await sb.storage.from('documents').download(doc.path));
+    const path=`${u.id}/${crypto.randomUUID()}.jpg`;
+    ok(await sb.storage.from('photos').upload(path,blob,{contentType:'image/jpeg'}));
+    url=sb.storage.from('photos').getPublicUrl(path).data.publicUrl;
+  }
+  changed(await sb.from('businesses').update({seller_photo:url}).eq('id',b.id).select('id'));
+  b.sellerPhoto=url||'';b.showPhoto=undefined;
 }
 
 async function saveItem(bizId,it,isNew){
@@ -467,7 +504,7 @@ const st={
   pushOn:false,cOpen:{},ordersTab:null,showSettings:false,cHighlightOrder:null,
   oBookGateId:null,oBookGateCode:'',oBookGateError:'',
   oExpandedOrderId:null,
-  newBus:{state:'Odisha',name:'',desc:'',type:'products',category:'Grocery',district:'',locality:'',address:'',phone:'',hours:'09:00 AM – 09:00 PM',image:null,delivery:false,deliveryFee:'40',newCategory:''},
+  newBus:{state:'Odisha',name:'',desc:'',type:'products',category:'Grocery',district:'',locality:'',address:'',phone:'',hours:'09:00 AM – 09:00 PM',image:null,delivery:false,deliveryFee:'40',newCategory:'',theme:'green',tagline:'',fssaiNo:'',gstNo:'',drugNo:'',showPhoto:false},
   editBus:{},
   newItem:{type:'product',name:'',price:'',detail:'',emoji:'📦',photos:[],desc:'',editId:null},
   showDeleteBizConfirm:false,
@@ -845,7 +882,7 @@ function decodeImageFile(file){
 function openImageCropper(source,aspect,onDone){
   const sw=source.width||source.naturalWidth, sh=source.height||source.naturalHeight;
   if(!sw||!sh){toast("Couldn't read image dimensions",'error');return;}
-  const ratio=aspect==='square'?1:(aspect==='cover'?16/9:1);
+  const ratio=aspect==='original'?sw/sh:aspect==='square'?1:(aspect==='cover'?16/9:1);
   const state={zoom:1,x:50,y:50};
   const overlay=document.createElement('div');
   overlay.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;padding:18px;';
@@ -1614,6 +1651,7 @@ function billHtml(orderId,orderType){
     <div class="c big">${esc(r.bizName)}</div>
     ${shop.address?`<div class="c">${esc([shop.address,shop.locality,shop.district].filter(Boolean).join(', '))}</div>`:''}
     ${shop.contact?`<div class="c">Ph: ${esc(shop.contact)}</div>`:''}
+    ${[['GST/Reg',shop.gstNo],['FSSAI',shop.fssaiNo],['Drug Lic',shop.drugNo]].filter(x=>x[1]).map(x=>`<div class="c">${x[0]}: ${esc(x[1])}</div>`).join('')}
     <hr><div class="c b">${isOrder?'BILL':'SERVICE BILL'}</div><hr>
     ${row('Bill No',esc(String(r.id).slice(-6).toUpperCase()))}
     ${row('Date',new Date(r.timestamp).toLocaleString('en-IN',{dateStyle:'short',timeStyle:'short'}))}
@@ -1655,6 +1693,7 @@ function createBiz(){
   if(!nb.name.trim()||!nb.address.trim()||!nb.phone.trim()||!nb.district||!nb.locality.trim()){toast('Fill business name, district, locality, address and phone','error');return;}
   if(badLink(nb))return;
   if(badLimit(nb))return;
+  if(badDocs(nb,true))return;
   if(nb.category==='__new__'){
     const nc=nb.newCategory.trim();
     if(!nc){toast('Enter a category name','error');return;}
@@ -1671,12 +1710,13 @@ function createBiz(){
     coverImage:nb.image||null,
     coverEmoji:nb.type==='products'?'🛍️':'🛠️',
     lat:nb.lat??null,lng:nb.lng??null,mapUrl:nb.mapUrl||'',dailyLimit:Number(nb.dailyLimit||1),
+    theme:nb.theme||'green',logoImage:nb.logo||'',tagline:nb.tagline,fssaiNo:nb.fssaiNo,gstNo:nb.gstNo,drugNo:nb.drugNo,showPhoto:!!nb.showPhoto,newDocs:nb.newDocs,docs:[],
     approval:'pending',items:[]
   };
   db.businesses.push(biz);
   s.activeBizId=id;
   st.oShowAddBiz=false;
-  st.newBus={state:'Odisha',name:'',desc:'',type:'products',category:'Grocery',district:'',locality:'',address:'',phone:'',hours:'09:00 AM – 09:00 PM',image:null,delivery:false,deliveryFee:'40',newCategory:''};
+  st.newBus={state:'Odisha',name:'',desc:'',type:'products',category:'Grocery',district:'',locality:'',address:'',phone:'',hours:'09:00 AM – 09:00 PM',image:null,delivery:false,deliveryFee:'40',newCategory:'',...blankShop()};
   toast('Sent for approval. We will tell you when it is live.');render();
   cloud(()=>window.api.saveBiz(biz,true));
 }
@@ -1743,6 +1783,7 @@ function saveEditBiz(){
   if(!eb.name.trim()){toast("Name can't be empty",'error');return;}
   if(badLink(eb))return;
   if(badLimit(eb))return;
+  if(badDocs(eb,false))return;
   if(eb.category==='__new__'){
     const nc=(eb.newCategory||'').trim();
     if(!nc){toast('Enter a category name','error');return;}
@@ -1754,8 +1795,10 @@ function saveEditBiz(){
     address:eb.address,state:eb.state,district:eb.district,locality:(eb.locality||'').trim(),contact:eb.phone,hours:eb.hours,status:eb.status||ob.status,
     deliveryEnabled:eb.type==='products'?eb.delivery:false,
     deliveryFee:parseFloat(eb.deliveryFee)||0,
-    lat:eb.lat??null,lng:eb.lng??null,mapUrl:eb.mapUrl||'',dailyLimit:Number(eb.dailyLimit||1)
+    lat:eb.lat??null,lng:eb.lng??null,mapUrl:eb.mapUrl||'',dailyLimit:Number(eb.dailyLimit||1),
+    theme:eb.theme,tagline:eb.tagline,fssaiNo:eb.fssaiNo,gstNo:eb.gstNo,drugNo:eb.drugNo,showPhoto:!!eb.showPhoto,newDocs:eb.newDocs
   });
+  if(eb.logo!==undefined)ob.logoImage=eb.logo;
   if(eb.image!==undefined)ob.coverImage=eb.image;
   st.oShowEditBiz=false;
   toast('Business updated!');render();
@@ -1782,7 +1825,7 @@ function updateCover(bizId,dataUrl){
 
 function openEditBiz(){
   const ob=activeBiz();if(!ob)return;
-  st.editBus={name:ob.name,desc:ob.description,type:ob.type,category:ob.category,address:ob.address,state:ob.state||'Odisha',district:ob.district||'',locality:ob.locality||'',phone:ob.contact,hours:ob.hours,status:ob.status,delivery:!!ob.deliveryEnabled,deliveryFee:String(ob.deliveryFee||40),image:undefined,newCategory:'',lat:ob.lat??null,lng:ob.lng??null,mapUrl:ob.mapUrl||'',dailyLimit:String(ob.dailyLimit||1)};
+  st.editBus={name:ob.name,desc:ob.description,type:ob.type,category:ob.category,address:ob.address,state:ob.state||'Odisha',district:ob.district||'',locality:ob.locality||'',phone:ob.contact,hours:ob.hours,status:ob.status,delivery:!!ob.deliveryEnabled,deliveryFee:String(ob.deliveryFee||40),image:undefined,newCategory:'',lat:ob.lat??null,lng:ob.lng??null,mapUrl:ob.mapUrl||'',dailyLimit:String(ob.dailyLimit||1),theme:ob.theme||'green',tagline:ob.tagline||'',fssaiNo:ob.fssaiNo||'',gstNo:ob.gstNo||'',drugNo:ob.drugNo||'',showPhoto:!!ob.sellerPhoto};
   st.oShowEditBiz=true;render();
 }
 
@@ -1924,6 +1967,86 @@ function renderLightbox(){
     <button class="lightbox-close" onclick="closeLightbox()">${I.x}</button>
   </div>`;
 }
+
+// ── Shop look, verification and the blue tick ──
+const THEMES={green:['Green','#1CE783','#047857'],pink:['Pink','#ed93b1','#993556'],blue:['Blue','#85b7eb','#185fa5'],purple:['Purple','#afa9ec','#534ab7'],orange:['Orange','#ef9f27','#854f0b'],red:['Red','#f09595','#a32d2d'],teal:['Teal','#5dcaa5','#0f6e56']};
+function themeStyle(key){
+  const t=THEMES[key];if(!t||key==='green')return'';
+  const light=document.documentElement.dataset.theme==='light',c=t[light?2:1];
+  return`--accent:${c};--green:${c};--green-dim:${c}1a;--green-dim2:${c}2e;--on-green:${light?'#fff':'#000'};`;
+}
+const isFoodShop=f=>/food|grocer|baker|restaurant|vegetable|fruit|sweet|dairy|meat|fish|cafe|cater|biryani|biriyani|tiffin|snack/i.test(f.category||'');
+const isMedicineShop=f=>f.type==='products'&&/pharma|medic|chemist|drug/i.test(f.category||'');
+function docFields(f){
+  const list=[];
+  if(isFoodShop(f))list.push(['fssai','fssaiNo','FSSAI licence number (14 digits)']);
+  if(isMedicineShop(f))list.push(['drug','drugNo','Drug licence number']);
+  if(f.type==='products')list.push(['gst','gstNo','GSTIN, GST enrolment or Udyam number']);
+  return list;
+}
+// What buyers cannot see the shop without. GST/Udyam has until the shop's deadline.
+function missingDocs(b){
+  const late=!b.docsDeadline||b.docsDeadline<localDate(new Date());
+  return docFields(b).filter(([kind,key])=>!b[key]&&(kind!=='gst'||late)).map(x=>x[2]);
+}
+const isCertified=b=>!!b.certifiedUntil&&b.certifiedUntil>=localDate(new Date());
+const tickSvg='<svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path fill="#1d9bf0" d="m12 1 2.7 2.4 3.6-.3 1 3.5 3.1 1.9-1.4 3.3 1.4 3.4-3.1 1.9-1 3.5-3.6-.3L12 23l-2.7-2.7-3.6.3-1-3.5-3.1-1.9L3 11.8 1.6 8.5l3.1-1.9 1-3.5 3.6.3Z"/><path d="m7.5 12 3 3 6-6" fill="none" stroke="#fff" stroke-width="2.4"/></svg>';
+const certTick=b=>isCertified(b)?`<button aria-label="Sorted Certified" onclick="event.stopPropagation();window.alert('Sorted Certified: documents checked by SORTED. This is a paid membership.')" style="padding:0;display:inline-flex;vertical-align:-4px;">${tickSvg}</button>`:'';
+function docsBanner(b){
+  const need=docFields(b).filter(([,key])=>!b[key]).map(x=>x[2]);
+  if(!need.length)return'';
+  const hidden=missingDocs(b).length>0;
+  return`<div class="panel docs-banner" style="border-color:${hidden?'var(--rose)':'var(--amber)'};"><strong style="color:var(--text);display:block;">${hidden?'Buyers cannot see':'Documents needed for'} ${esc(b.name)}</strong>
+    <p class="small-muted" style="margin:4px 0 8px;">Add: ${esc(need.join(', '))}${hidden?'':' by '+esc(b.docsDeadline)}.</p>
+    <button class="btn-green" style="padding:8px 14px;" onclick="oSession().activeBizId='${b.id}';openEditBiz()">Add now</button></div>`;
+}
+function pickDoc(key,kind,file){
+  if(!file)return;
+  const done=v=>{(st[key].newDocs??={})[kind]=v;render();};
+  if(file.type==='application/pdf'){
+    if(file.size>5*1024*1024){toast('The file must be under 5 MB','error');return;}
+    done(file);return;
+  }
+  readAndCrop(file,'original',done);
+}
+function docUpload(key,kind,label,accept,extra){
+  const f=st[key],have=f.newDocs?.[kind]?'Selected ✓':(key==='editBus'&&activeBiz()?.docs?.some(d=>d.kind===kind)?'Uploaded ✓':'');
+  return`<label class="btn-ghost" style="display:block;text-align:center;margin-top:6px;cursor:pointer;">${have||label}<input type="file" class="hide" data-doc="${kind}" accept="${accept}" ${extra||''} onchange="pickDoc('${key}','${kind}',this.files[0])"></label>`;
+}
+function shopFields(key){
+  const f=st[key],current=key==='editBus'?activeBiz():null;
+  const logo=f.logo!==undefined?f.logo:current?.logoImage;
+  return`<div class="panel" style="padding:12px;margin-bottom:14px;">
+    <div class="panel-title">Shop look</div>
+    <label class="flbl">Colour</label>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">${Object.entries(THEMES).map(([k,t])=>`<button type="button" aria-label="${t[0]}" title="${t[0]}" aria-pressed="${f.theme===k}" onclick="st.${key}.theme='${k}';render()" style="width:32px;height:32px;border-radius:50%;background:${t[1]};border:3px solid ${f.theme===k?'var(--strong)':'transparent'};"></button>`).join('')}</div>
+    <label class="flbl">Logo (optional)</label>
+    <label class="btn-ghost" style="display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;">${logo?`<img src="${esc(logo)}" alt="" style="width:36px;height:36px;border-radius:50%;object-fit:cover;">Change logo`:'Upload logo'}<input type="file" class="hide" accept="image/*" onchange="readFileSquare(this.files[0],400,d=>{st.${key}.logo=d;render()})"></label>
+    ${logo?`<button type="button" class="remove-photo" onclick="st.${key}.logo='';render()">Remove logo</button>`:''}
+    <div class="field" style="margin:10px 0 0;"><label class="flbl">Tagline (shown beside an odd product)</label><input class="form-input" data-f="${key}-tag" maxlength="60" value="${esc(f.tagline||'')}" oninput="st.${key}.tagline=this.value"></div>
+  </div>
+  <div class="panel" style="padding:12px;margin-bottom:14px;">
+    <div class="panel-title">Verification</div>
+    ${docFields(f).map(([kind,k,label])=>`<div class="field"><label class="flbl">${label}</label><input class="form-input" data-f="${key}-${k}" maxlength="40" value="${esc(f[k]||'')}" oninput="st.${key}.${k}=this.value">${docUpload(key,kind,'Upload certificate (photo or PDF)','image/*,application/pdf')}</div>`).join('')}
+    <label class="flbl">Your photo, for the blue tick</label>
+    ${docUpload(key,'photo','📷 Take your photo','image/*','capture="user"')}
+    <label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:11px;font-weight:700;color:var(--soft);"><input type="checkbox" ${f.showPhoto?'checked':''} onchange="st.${key}.showPhoto=this.checked" style="width:16px;height:16px;"> Show my photo on my shop page</label>
+    <p class="small-muted" style="margin:8px 0 0;">Documents and your photo are used only to verify your shop. Only SORTED's admin can see them, unless you choose to show your photo. Ask SORTED to delete them at any time.</p>
+  </div>`;
+}
+// Tidies the numbers and refuses wrong ones before anything is saved.
+function badDocs(f,isNew){
+  for(const k of ['fssaiNo','gstNo'])f[k]=String(f[k]||'').replace(/\s+/g,'').toUpperCase();
+  f.drugNo=String(f.drugNo||'').trim();f.tagline=String(f.tagline||'').trim();
+  const need=docFields(f);
+  if(f.fssaiNo&&!/^\d{14}$/.test(f.fssaiNo)){toast('The FSSAI number has 14 digits','error');return true;}
+  if(f.gstNo&&!/^[A-Z0-9-]{10,25}$/.test(f.gstNo)){toast('Check the GST or Udyam number','error');return true;}
+  if(f.drugNo&&f.drugNo.length<4){toast('Check the drug licence number','error');return true;}
+  const gap=isNew&&need.find(([,k])=>!f[k]);
+  if(gap){toast('Enter: '+gap[2],'error');return true;}
+  return false;
+}
+const blankShop=()=>({theme:'green',tagline:'',fssaiNo:'',gstNo:'',drugNo:'',showPhoto:false});
 
 function coverImgHtml(biz){
   if(biz.coverImage){
@@ -2126,7 +2249,7 @@ function renderHome(){
       <div class="cover">${coverImgHtml(b)}</div>
       <div class="feat-tag">${I.award} FEATURED</div>
       <div class="feat-meta">${esc(b.hours)}</div>
-      <div class="body"><div style="min-width:0;"><div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;"><h4>${esc(b.name)}</h4><span class="cat-pill">${esc(b.category)}</span></div><p>${esc(b.description)}</p></div>
+      <div class="body"><div style="min-width:0;"><div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;"><h4>${esc(b.name)}</h4>${certTick(b)}<span class="cat-pill">${esc(b.category)}</span></div><p>${esc(b.description)}</p></div>
       <div class="rate-box"><div class="num">${I.star}${b.reviewsCount?b.rating:'New'}</div><span class="cnt">${b.reviewsCount} reviews</span></div></div>
     </div>`).join('')}`:''}
     ${visibleBusinesses.length?`<div class="section-title">Businesses near ${esc(st.locationLocality||st.locationDistrict)}</div>
@@ -2244,7 +2367,9 @@ function renderBizProfile(){
   const busCart=s?.cart?.[b.id]||{};
   const reviews=db.reviews[b.id]||[];
   prefetchCover(b);
-  return`<div>
+  const d=phoneDigits(b.contact),way=directionsUrl(b),place=b.address||[b.locality,b.district].filter(Boolean).join(', ');
+  const round=(href,label,icon)=>`<a href="${esc(href)}" aria-label="${label}" title="${label}" ${icon==='chat'?'target="_blank" rel="noopener"':''} style="width:40px;height:40px;flex:none;border-radius:50%;background:var(--green);color:var(--on-green,#000);display:flex;align-items:center;justify-content:center;">${contactIcons[icon]()}</a>`;
+  return`<div class="shop-page" style="${themeStyle(b.theme)}">
     <div class="profile-cover" style="height:auto;min-height:120px;background:var(--chip);">
       ${b.coverImage?`<img src="${esc(b.coverImage)}" alt="${esc(b.name)}" style="width:100%;height:auto;max-height:320px;object-fit:contain;display:block;">`:`<div style="height:160px;">${coverImgHtml(b)}</div>`}
       <div class="cover-top">
@@ -2256,21 +2381,26 @@ function renderBizProfile(){
         </div>
       </div>
     </div>
-    <div style="padding:12px 14px 0;">
-        <span style="font-size:9px;font-weight:800;color:var(--accent);text-transform:uppercase;letter-spacing:.06em;">${esc(b.category)} • ${b.type.toUpperCase()}</span>
-        <h2 style="font-size:18px;font-weight:900;color:var(--strong);margin:4px 0 2px;display:flex;align-items:center;gap:6px;">${esc(b.name)}${b.premium?` <span style="color:var(--accent);">${I.award}</span>`:''}</h2>
-        <p style="font-size:11px;color:var(--muted);margin:0;">${esc(b.description)}</p>
-    </div>
-    <div class="info-strip">
-      <div class="row">${I.pin}<span>${esc([b.locality,b.district].filter(Boolean).join(', ')||b.address)}${b.address?` • ${esc(b.address)}`:''}</span></div>
-      <div class="row">${I.clock}<span>${esc(b.hours)}</span><span>•</span><span style="color:var(--accent);font-weight:700;">● ${esc(b.status)}</span></div>
-      <div class="row">${I.phone}<span>${esc(b.contact)}</span></div>
-      ${b.type==='products'?`<div class="row">${b.deliveryEnabled?`<span style="color:var(--blue);font-weight:700;">🚚 Delivery +₹${b.deliveryFee}</span>`:`<span class="small-muted">Self-pickup only</span>`}</div>`:''}
+    <div class="section" style="padding-bottom:0;">
+      <div class="shop-card">
+        ${b.logoImage?`<img class="shop-logo" src="${esc(b.logoImage)}" alt="">`:''}
+        <div style="min-width:0;">
+          <h2>${esc(b.name)} ${certTick(b)}${b.premium?` <span style="color:var(--accent);">${I.award}</span>`:''}</h2>
+          <p>${esc(b.description)}</p>
+          <p>★ ${b.reviewsCount?b.rating.toFixed(1)+' ('+b.reviewsCount+')':'New'} · ${esc(b.hours)} · <span style="color:var(--accent);font-weight:700;">${esc(b.status)}</span></p>
+        </div>
+      </div>
+      <div class="shop-address">
+        ${way?`<a href="${esc(way)}" target="_blank" rel="noopener">${I.pin}<span>${esc(place)}<em>Tap for directions</em></span></a>`:`<div>${I.pin}<span>${esc(place)}</span></div>`}
+        ${d?round('tel:+'+d,'Call','call')+round('https://wa.me/'+d,'WhatsApp','chat'):''}
+      </div>
+      <p class="small-muted" style="margin:8px 2px 0;">${[b.category,b.type==='products'?(b.deliveryEnabled?'Delivery +₹'+b.deliveryFee:'Self-pickup only'):''].filter(Boolean).map(esc).join(' · ')}</p>
+      ${b.sellerPhoto?`<div style="display:flex;align-items:center;gap:8px;margin-top:8px;"><img src="${esc(b.sellerPhoto)}" alt="Seller" style="width:40px;height:40px;border-radius:50%;object-fit:cover;"><span class="small-muted">Meet the seller</span></div>`:''}
+      ${[['GST/Reg',b.gstNo],['FSSAI',b.fssaiNo],['Drug licence',b.drugNo]].filter(x=>x[1]).map(x=>`<p class="small-muted" style="margin:4px 2px 0;">${x[0]}: ${esc(x[1])}</p>`).join('')}
     </div>
     <div class="section">
-      ${contactRow(b.contact,b)}
       <div class="section-title" style="margin-top:0;">${b.type==='products'?'Products':'Services'}</div>
-      <div class="tile-grid">${b.items.length?b.items.map(item=>itemTile(b,item)).join(''):`<div class="empty-state" style="padding:30px;grid-column:span 2;font-size:11px;">No ${b.type} listed yet.</div>`}</div>
+      <div class="tile-grid">${b.items.length?b.items.map(item=>itemTile(b,item)).join(''):`<div class="empty-state" style="padding:30px;grid-column:span 2;font-size:11px;">No ${b.type} listed yet.</div>`}${b.items.length%2?`<div class="tagline-tile">🎁<span>${esc(b.tagline||'Thanks for shopping local')}</span></div>`:''}</div>
     </div>
     ${b.type==='products'&&Object.keys(busCart).length>0?`
     <div class="sticky-cart">
@@ -2604,6 +2734,7 @@ function renderOwnerDashboard(ob,myBiz,s){
       <div class="stat-card"><span class="lbl">Total Orders</span><span class="val">${myRes.length+myBook.length}</span></div>
     </div>
     ${myBiz.map(approvalBanner).join('')}
+    ${myBiz.map(docsBanner).join('')}
     ${myBiz.filter(b=>(b.approval||'approved')==='approved').map(b=>{prefetchCover(b);return`<button class="btn-ghost" style="width:100%;margin-bottom:10px;padding:13px;font-size:12px;" onclick="shareBusiness('${b.id}')">↗ Share ${myBiz.length>1?esc(b.name):'my shop'}</button>`;}).join('')}
     <button class="btn-ghost" style="width:100%;margin-bottom:10px;padding:13px;font-size:12px;" onclick="st.oShowReviews=true;render()">★ Reviews (${myReviews(myBiz).length})</button>
     ${salesChart(myRes,myBook)}
@@ -3125,6 +3256,7 @@ function renderModals(){
           </label>
           ${nb.delivery?`<div class="field" style="margin:10px 0 0;"><label class="flbl">Delivery Fee (₹)</label><input type="number" class="form-input" data-f="nb-fee" value="${esc(nb.deliveryFee)}" oninput="st.newBus.deliveryFee=this.value"></div>`:''}
         </div>`:''}
+        ${shopFields('newBus')}
         <button class="btn-green" style="width:100%;" onclick="createBiz()">Register Business</button>
       </div>
     </div>`;
@@ -3178,6 +3310,7 @@ function renderModals(){
           </label>
           ${eb.delivery?`<div class="field" style="margin:10px 0 0;"><label class="flbl">Delivery Fee (₹)</label><input type="number" class="form-input" data-f="eb-fee" value="${esc(eb.deliveryFee)}" oninput="st.editBus.deliveryFee=this.value"></div>`:''}
         </div>`:''}
+        ${shopFields('editBus')}
         <button class="btn-green" style="width:100%;" onclick="saveEditBiz()">Save Changes</button>
       </div>
     </div>`;
