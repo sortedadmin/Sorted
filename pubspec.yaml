@@ -1,7 +1,7 @@
 name: app
 description: SORTED - Everything Around You
 publish_to: none
-version: 2.9.0+19
+version: 2.10.0+20
 
 environment:
   sdk: ^3.5.0
@@ -27,3 +27,12 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/home/
+  fonts:
+    - family: SortedHome
+      fonts:
+        - asset: assets/fonts/DMSans-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/DMSans-Bold.ttf
+          weight: 800

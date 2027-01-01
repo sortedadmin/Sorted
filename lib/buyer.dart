@@ -7,6 +7,7 @@ import 'api.dart';
 import 'bill.dart';
 import 'booking.dart';
 import 'extras.dart';
+import 'home.dart';
 import 'shop.dart';
 import 'state.dart';
 import 'tiles.dart';
@@ -29,7 +30,9 @@ class BuyerShell extends StatelessWidget {
             }
           },
           child: Scaffold(
-            appBar: AppBar(
+            appBar: tab == 0
+                ? homeBar(context, app, onLocation: () => pickLocation(context, app))
+                : AppBar(
               title: const Logo(),
               actions: [
                 TextButton.icon(
@@ -47,7 +50,10 @@ class BuyerShell extends StatelessWidget {
               3 => OrdersTab(app),
               _ => ProfileTab(app),
             },
-            bottomNavigationBar: NavigationBar(
+            bottomNavigationBar: Stack(children: [
+              NavigationBar(
+              backgroundColor: tab == 0 ? HomeColors(context).bg : null,
+              indicatorColor: Colors.transparent,
               selectedIndex: tab,
               onDestinationSelected: (i) {
                 if (guest && i > 1) {
@@ -60,15 +66,26 @@ class BuyerShell extends StatelessWidget {
                 app.changed();
               },
               destinations: [
-                const NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Home'),
-                const NavigationDestination(icon: Icon(Icons.search), label: 'Search'),
+                NavigationDestination(icon: const Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home, color: accent(context)), label: 'Home'),
+                NavigationDestination(icon: const Icon(Icons.search), selectedIcon: Icon(Icons.search, color: accent(context)), label: 'Search'),
                 NavigationDestination(
-                    icon: Badge(isLabelVisible: app.cartCount > 0, label: Text('${app.cartCount}'), child: const Icon(Icons.shopping_bag_outlined)),
+                    icon: Badge(isLabelVisible: app.cartCount > 0, label: Text('${app.cartCount}'), child: const Icon(Icons.shopping_cart_outlined)),
                     label: 'Cart'),
                 const NavigationDestination(icon: Icon(Icons.receipt_long_outlined), label: 'Orders'),
-                const NavigationDestination(icon: Icon(Icons.person_outline), label: 'Profile'),
+                NavigationDestination(icon: const Icon(Icons.person_outline), selectedIcon: Icon(Icons.person, color: accent(context)), label: 'Profile'),
               ],
             ),
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: SafeArea(
+                    child: Align(
+                      alignment: Alignment(-1 + tab * 0.5, 1),
+                      child: FractionallySizedBox(widthFactor: 0.2, child: Center(heightFactor: 1, child: Container(width: 52, height: 3, margin: const EdgeInsets.only(bottom: 5), color: accent(context)))),
+                    ),
+                  ),
+                ),
+              ),
+            ]),
           ),
         );
       });
@@ -120,55 +137,6 @@ class BizTile extends StatelessWidget {
           subtitle: Text(sub),
           trailing: Text('★ ${ratingText(b)}', style: const TextStyle(fontWeight: FontWeight.w800)),
         ),
-      ]),
-    );
-  }
-}
-
-class HomeTab extends StatelessWidget {
-  const HomeTab(this.app, {super.key});
-  final AppState app;
-
-  @override
-  Widget build(BuildContext context) {
-    final near = app.nearby;
-    final featured = near.where((b) => b['premium'] == true).toList();
-    Widget explore(String type, String label, String sub, IconData icon) => Expanded(
-          child: Panel(
-            onTap: () => push(context, CategoriesPage(app, type)),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Icon(icon, color: accent(context), size: 30),
-              const SizedBox(height: 10),
-              Text(label, style: const TextStyle(fontWeight: FontWeight.w900)),
-              Text(sub, style: TextStyle(color: muted(context), fontSize: 12)),
-            ]),
-          ),
-        );
-    return RefreshIndicator(
-      onRefresh: app.refresh,
-      child: ListView(padding: const EdgeInsets.all(16), children: [
-        if (app.loadFailed) Empty('Could not load. Check your connection.', action: 'Try again', onAction: app.refresh),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(20),
-          margin: const EdgeInsets.only(bottom: 8),
-          decoration: BoxDecoration(color: green, borderRadius: BorderRadius.circular(20)),
-          child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Your Neighborhood Sorted.', style: TextStyle(color: Colors.black, fontSize: 22, fontWeight: FontWeight.w900)),
-            SizedBox(height: 6),
-            Text('Reserve goods for pickup or delivery. Book local service professionals.', style: TextStyle(color: Colors.black87)),
-          ]),
-        ),
-        const Heading('Explore'),
-        Row(children: [
-          explore('products', 'PRODUCTS', 'Reserve for pickup/delivery', Icons.shopping_bag_outlined),
-          const SizedBox(width: 12),
-          explore('services', 'SERVICES', 'Book local professionals', Icons.work_outline),
-        ]),
-        if (featured.isNotEmpty) ...[const Heading('Featured'), for (final b in featured) BizTile(app, b)],
-        if (near.isNotEmpty) Heading('Businesses near ${app.locality.isEmpty ? app.district : app.locality}'),
-        for (final b in near) BizRow(app, b),
-        if (near.isEmpty && !app.loadFailed) const Empty('No businesses here yet.'),
       ]),
     );
   }

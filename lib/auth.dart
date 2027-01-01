@@ -15,6 +15,16 @@ class _AuthScreenState extends State<AuthScreen> {
   bool signup = false, busy = false, good = false;
   String role = 'customer', message = '';
 
+  @override
+  void initState() {
+    super.initState();
+    if (widget.app.wantsShop) {
+      widget.app.wantsShop = false;
+      signup = true;
+      role = 'owner';
+    }
+  }
+
   void say(String m, {bool ok = false}) {
     if (mounted) {
       setState(() {

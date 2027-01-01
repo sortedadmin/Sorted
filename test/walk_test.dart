@@ -164,7 +164,7 @@ void main() {
     expect(find.text('Continue as Guest'), findsOneWidget);
     await app.login('asha@example.com', 'secret1');
     await t.pumpAndSettle();
-    await tap(t, find.text('PRODUCTS'));
+    await tap(t, find.text('Products'));
     await tap(t, find.text('Grocery'));
     await tap(t, find.text('A fairly long business name for products'));
     await tap(t, find.text('Basmati rice 5 kg'));
@@ -228,7 +228,7 @@ void main() {
     await app.login('asha@example.com', 'secret1');
     await t.pumpAndSettle();
     expect(api.calls, contains('set_my_location'));
-    await tap(t, find.text('PRODUCTS'));
+    await tap(t, find.text('Products'));
     await tap(t, find.text('Grocery'));
     await tap(t, find.text('A fairly long business name for products'));
     await tap(t, find.byTooltip('Report'));
@@ -249,7 +249,7 @@ void main() {
     await boot(t);
     await app.login('asha@example.com', 'secret1');
     await t.pumpAndSettle();
-    await tap(t, find.text('PRODUCTS'));
+    await tap(t, find.text('Products'));
     await tap(t, find.text('Grocery'));
     await tap(t, find.text('A fairly long business name for products'));
     await tap(t, find.byTooltip('Call'));
@@ -327,7 +327,7 @@ void main() {
   testWidgets('guest can browse', (t) async {
     await boot(t);
     await tap(t, find.text('Continue as Guest'));
-    await tap(t, find.text('SERVICES'));
+    await tap(t, find.text('Services'));
     await tap(t, find.text('Repairs'));
     await tap(t, find.text('A fairly long business name for services'));
     await tap(t, find.text('Book'));
@@ -367,7 +367,7 @@ void main() {
     await t.pumpAndSettle();
     app.businesses.first.addAll({'theme': 'pink', 'certified_until': '2099-01-01', 'fssai_no': '12345678901234', 'tagline': 'Fresh every day'});
     app.changed();
-    await tap(t, find.text('PRODUCTS'));
+    await tap(t, find.text('Products'));
     await tap(t, find.text('Grocery'));
     await tap(t, find.text('A fairly long business name for products'));
     await tap(t, find.byTooltip('Sorted Certified'));
@@ -389,6 +389,22 @@ void main() {
     await tap(t, find.text('Save'));
     expect(api.calls, contains('save photo'));
     expect(api.calls, contains('update businesses'));
+    await finish(t);
+  });
+
+  testWidgets('home: quick access, save, register', (t) async {
+    await boot(t);
+    await app.login('asha@example.com', 'secret1');
+    await t.pumpAndSettle();
+    expect(find.text('Quick Access'), findsOneWidget);
+    await tap(t, find.text('Tutoring'));
+    expect(find.text('Education'), findsOneWidget);
+    await back(t);
+    await tap(t, find.bySemanticsLabel('Save shop'));
+    expect(app.saved, isNotEmpty);
+    await tap(t, find.text('Register Now →'));
+    await tap(t, find.text('Log out'));
+    expect(find.text('Create Account'), findsOneWidget);
     await finish(t);
   });
 

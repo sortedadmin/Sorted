@@ -297,6 +297,8 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool wantsShop = false; // opens sign-up as a seller
+
   void leaveGuest() {
     guest = false;
     _home();

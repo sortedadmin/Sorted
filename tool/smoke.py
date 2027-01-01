@@ -45,7 +45,7 @@ if tap('Continue as Guest'):
             shot('5-share')
             adb('shell', 'input', 'keyevent', 'BACK'); time.sleep(3)
         adb('shell', 'input', 'keyevent', 'BACK'); time.sleep(3)
-    if tap('PRODUCTS'):
+    if tap('Products'):
         shot('3-categories')
         if tap('Grocery'):
             shot('4-shops')
