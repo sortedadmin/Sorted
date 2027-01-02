@@ -379,7 +379,6 @@ class ShopPage extends StatelessWidget {
               const SizedBox(height: 12),
             ],
             ShopHeader(b, rating: '${ratingText(b)} (${b['reviews_count'] ?? 0})'),
-            if (products) Text(b['delivery_enabled'] == true ? 'Delivery +${money(b['delivery_fee'])}' : 'Self-pickup only', style: TextStyle(color: muted(context), fontSize: 12)),
             Heading(products ? 'Products' : 'Services'),
             if (items.isEmpty) const Empty('Nothing listed yet.'),
             ItemGrid(app, [for (final item in items) (b, item)],

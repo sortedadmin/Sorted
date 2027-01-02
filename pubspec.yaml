@@ -1,7 +1,7 @@
 name: app
 description: SORTED - Everything Around You
 publish_to: none
-version: 2.11.0+21
+version: 2.12.0+22
 
 environment:
   sdk: ^3.5.0

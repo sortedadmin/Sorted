@@ -79,7 +79,7 @@ class CertTick extends StatelessWidget {
         );
 }
 
-/// Logo (only if the seller added one), name, rating, then the address with Call and WhatsApp.
+/// One small card: name and rating, opening line, registration numbers, then the address with Call, WhatsApp and Directions.
 class ShopHeader extends StatelessWidget {
   const ShopHeader(this.b, {super.key, required this.rating});
   final Rec b;
@@ -93,45 +93,75 @@ class ShopHeader extends StatelessWidget {
     final place = address.isNotEmpty ? address : [b['locality'], b['district']].where((x) => '${x ?? ''}'.isNotEmpty).join(', ');
     final logo = '${b['logo_image'] ?? ''}';
     final photo = '${b['seller_photo'] ?? ''}';
+    final open = b['status'] == 'Open';
+    final line = [
+      if ('${b['hours'] ?? ''}'.isNotEmpty) '${b['hours']}',
+      if (b['type'] == 'products') b['delivery_enabled'] == true ? 'Delivery +${money(b['delivery_fee'])}' : 'Self-pickup',
+    ];
+    final gst = '${b['gst_no'] ?? ''}';
+    final numbers = [
+      if (gst.isNotEmpty) '${RegExp(r'^\d{2}[A-Z]{5}\d{4}[A-Z0-9]{3}$').hasMatch(gst) ? 'GSTIN' : 'Reg. no.'} $gst',
+      if ('${b['fssai_no'] ?? ''}'.isNotEmpty) 'FSSAI ${b['fssai_no']}',
+      if ('${b['drug_no'] ?? ''}'.isNotEmpty) 'Drug licence ${b['drug_no']}',
+    ];
     Widget round(IconData icon, String label, String url) => Padding(
-          padding: const EdgeInsets.only(left: 8),
-          child: IconButton.filled(tooltip: label, icon: Icon(icon, size: 20), onPressed: () => openOutside(url)),
+          padding: const EdgeInsets.only(left: 6),
+          child: IconButton(
+            tooltip: label,
+            icon: Icon(icon, size: 18),
+            style: IconButton.styleFrom(
+                backgroundColor: accent(context).withValues(alpha: 0.14), foregroundColor: accent(context), fixedSize: const Size(36, 36), minimumSize: const Size(36, 36), padding: EdgeInsets.zero),
+            onPressed: () => openOutside(url),
+          ),
         );
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Panel(
-        child: Row(children: [
-          if (logo.isNotEmpty) ...[Photo(logo, width: 56, height: 56, radius: 28), const SizedBox(width: 12)],
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Flexible(child: Text('${b['name']}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900))),
-                CertTick(b),
-              ]),
-              if ('${b['description'] ?? ''}'.isNotEmpty) Text('${b['description']}', style: small),
-              Text('★ $rating · ${b['hours'] ?? ''} · ${b['status']}', style: small),
-            ]),
-          ),
-        ]),
-      ),
-      Panel(
-        child: Row(children: [
-          Expanded(
-            child: InkWell(
-              onTap: way == null ? null : () => openOutside(way),
-              child: Row(children: [
-                Icon(Icons.place_outlined, color: accent(context)),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(place, style: const TextStyle(fontWeight: FontWeight.w700)),
-                    if (way != null) Text('Tap for directions', style: TextStyle(color: accent(context), fontSize: 11)),
-                  ]),
-                ),
+        padding: 12,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            if (logo.isNotEmpty) ...[Photo(logo, width: 48, height: 48, radius: 24), const SizedBox(width: 10)],
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(
+                    child: Row(children: [
+                      Flexible(child: Text('${b['name']}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900))),
+                      CertTick(b),
+                    ]),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+                    decoration: BoxDecoration(color: Colors.amber.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(20)),
+                    child: Text('★ $rating', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                  ),
+                ]),
+                if ('${b['description'] ?? ''}'.isNotEmpty) Text('${b['description']}', style: small),
               ]),
             ),
-          ),
-          if (d != null) round(Icons.call_outlined, 'Call', 'tel:+$d'),
-          if (d != null) round(Icons.chat_outlined, 'WhatsApp', 'https://wa.me/$d'),
+          ]),
+          const SizedBox(height: 5),
+          Text.rich(TextSpan(children: [
+            TextSpan(text: '● ${b['status']}', style: TextStyle(color: open ? accent(context) : const Color(0xFFF43F5E), fontWeight: FontWeight.w800)),
+            for (final part in line) TextSpan(text: ' · $part'),
+          ]), style: const TextStyle(fontSize: 12)),
+          if (numbers.isNotEmpty) Text(numbers.join(' · '), style: TextStyle(color: muted(context), fontSize: 11)),
+          const Divider(height: 14),
+          Row(children: [
+            Expanded(
+              child: InkWell(
+                onTap: way == null ? null : () => openOutside(way),
+                child: Row(children: [
+                  Icon(Icons.place_outlined, size: 17, color: accent(context)),
+                  const SizedBox(width: 5),
+                  Expanded(child: Text(way == null ? place : '$place ›', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700))),
+                ]),
+              ),
+            ),
+            if (d != null) round(Icons.call_outlined, 'Call', 'tel:+$d'),
+            if (d != null) round(Icons.chat_outlined, 'WhatsApp', 'https://wa.me/$d'),
+            if (way != null) round(Icons.near_me_outlined, 'Directions', way),
+          ]),
         ]),
       ),
       if (photo.isNotEmpty)
@@ -139,8 +169,6 @@ class ShopHeader extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: 8),
           child: Row(children: [Photo(photo, width: 40, height: 40, radius: 20), const SizedBox(width: 8), Text('Meet the seller', style: small)]),
         ),
-      for (final (label, key) in const [('GST/Reg', 'gst_no'), ('FSSAI', 'fssai_no'), ('Drug licence', 'drug_no')])
-        if ('${b[key] ?? ''}'.isNotEmpty) Text('$label: ${b[key]}', style: small),
     ]);
   }
 }

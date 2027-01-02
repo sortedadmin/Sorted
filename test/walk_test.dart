@@ -254,7 +254,7 @@ void main() {
     await tap(t, find.text('A fairly long business name for products'));
     await tap(t, find.byTooltip('Call'));
     await tap(t, find.byTooltip('WhatsApp'));
-    await tap(t, find.text('Tap for directions'));
+    await tap(t, find.byTooltip('Directions'));
     expect(opened[0], 'tel:+919999999999');
     expect(opened[1], 'https://wa.me/919999999999');
     expect(opened[2], contains('destination=21.63%2C85.58'));
@@ -373,7 +373,7 @@ void main() {
     await tap(t, find.byTooltip('Sorted Certified'));
     expect(find.textContaining('paid membership'), findsOneWidget);
     await tap(t, find.text('OK'));
-    expect(find.text('FSSAI: 12345678901234'), findsOneWidget);
+    expect(find.textContaining('FSSAI 12345678901234'), findsOneWidget);
     await finish(t);
   });
 
