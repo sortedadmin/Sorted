@@ -46,9 +46,11 @@ class _LoginScreenState extends State<LoginScreen> {
 }
 
 /// Opens the screen a notification is about.
-void openTarget(BuildContext context, AdminState app, String target) {
+void openTarget(BuildContext context, AdminState app, String target, [String? vehicleShop]) {
   Navigator.of(context).popUntil((r) => r.isFirst);
-  if (target == 'reports') {
+  if (vehicleShop != null) {
+    push(context, ShopDetail(app, vehicleShop));
+  } else if (target == 'reports') {
     push(context, ReportsPage(app));
   } else {
     app.show(1);
@@ -72,7 +74,7 @@ class NotificationsPage extends StatelessWidget {
                   subtitle: Text('${n['message']}\n${when(n['created_at'])}'),
                   onTap: () {
                     app.run(() => app.api.markRead('${n['id']}'));
-                    openTarget(context, app, app.target(n));
+                    openTarget(context, app, app.target(n), app.vehicleShop(n));
                   },
                 ),
               ),

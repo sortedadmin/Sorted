@@ -55,6 +55,10 @@ class FakeApi implements Api {
       'admin_docs' => [
           {'kind': 'gst', 'path': 'u/x.pdf', 'uploaded_at': now}
         ],
+      'admin_vehicles' => [
+          {'id': 'v1', 'name': 'Tata Ace', 'kind': 'Pickup & Tempo', 'unit': 'hour', 'price': 1100, 'quantity': 2, 'reg_no': 'OD09A1234', 'photos': <String>[], 'checked': false,
+           'docs': [{'kind': 'rc', 'path': 'u/rc.pdf'}]}
+        ],
       _ => null,
     };
   }
@@ -159,6 +163,19 @@ void main() {
     await tap(t, tab('Home'));
     await tap(t, tab('Orders'));
     expect(loads(), start + 2);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(minutes: 1));
+  });
+
+  testWidgets('vehicle papers can be approved', (t) async {
+    await boot(t);
+    await app.login('admin@example.com', 'secret1');
+    await t.pumpAndSettle();
+    app.shops = [...app.shops, {...api.shop('b3', 'approved'), 'name': 'Maa Tarini Express', 'type': 'move'}];
+    await tap(t, tab('Shops'));
+    await tap(t, find.text('Maa Tarini Express'));
+    await tap(t, find.text('Approve vehicle'));
+    expect(api.calls, contains('admin_check_vehicle'));
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(minutes: 1));
   });

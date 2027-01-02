@@ -5,6 +5,7 @@ import 'locations.dart';
 import 'papers.dart';
 import 'state.dart';
 import 'ui.dart';
+import 'vehicles.dart';
 
 Future<void> reject(BuildContext context, AdminState app, Rec s) async {
   final why = await ask(context, 'Reject ${s['name']}', 'Reason (the seller sees this)');
@@ -176,6 +177,7 @@ class _ShopDetailState extends State<ShopDetail> {
             const SizedBox(height: 10),
             Panel(child: Column(children: shopDetails(s))),
             Papers(app, s),
+            if (s['type'] == 'move') Vehicles(app, s),
             if (approval == 'approved')
               SwitchListTile(
                 title: const Text('Featured on home'),

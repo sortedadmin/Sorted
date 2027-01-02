@@ -30,6 +30,8 @@ String friendlyError(Object e) {
   if (m.contains('NOT_ALLOWED')) return 'This account is not an admin.';
   if (m.contains('invalid_credentials') || m.contains('Invalid login')) return 'Invalid email or password.';
   if (m.contains('email_not_confirmed')) return 'Please confirm your email first. Check your inbox.';
+  if (m.contains('PAPERS_NEEDED')) return 'Registration, insurance and licence are all needed first.';
+  if (m.contains('REASON_REQUIRED')) return 'Give a reason for rejecting.';
   if (m.contains('PHOTO_NEEDED')) return 'The seller has not sent a photo yet.';
   if (m.contains('PAST_DATE')) return 'Pick a date from today onwards.';
   if (m.contains('EMPTY')) return 'Write a title and a message.';
@@ -210,4 +212,10 @@ class AdminState extends ChangeNotifier {
 
   /// Where a notification points: approvals or reports.
   String target(Rec n) => n['link'] is Map ? '${(n['link'] as Map)['tab']}' : '';
+
+  /// The business whose vehicle papers a notification is about.
+  String? vehicleShop(Rec n) {
+    final link = n['link'];
+    return link is Map && link['itemId'] != null ? link['bizId']?.toString() : null;
+  }
 }
