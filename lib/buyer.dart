@@ -146,25 +146,104 @@ class CategoriesPage extends StatelessWidget {
   const CategoriesPage(this.app, this.type, {super.key});
   final AppState app;
   final String type;
+
+  static final _icons = <(RegExp, IconData)>[
+    (RegExp('grocer|vegetable|fruit'), Icons.shopping_basket_outlined),
+    (RegExp('food|restaurant|baker|cafe|sweet'), Icons.restaurant),
+    (RegExp('electronic|mobile'), Icons.smartphone),
+    (RegExp('fashion|cloth'), Icons.checkroom),
+    (RegExp('pharma|medic|health'), Icons.local_pharmacy_outlined),
+    (RegExp('book|stationer'), Icons.menu_book_outlined),
+    (RegExp('furnitur|living'), Icons.chair_outlined),
+    (RegExp('hardware|carpent'), Icons.hardware_outlined),
+    (RegExp('pet'), Icons.pets),
+    (RegExp('construct'), Icons.apartment),
+    (RegExp('repair|plumb|electric'), Icons.build_outlined),
+    (RegExp('beauty|salon'), Icons.spa_outlined),
+    (RegExp('educat|tutor'), Icons.school_outlined),
+    (RegExp('home'), Icons.home_outlined),
+    (RegExp('professional|financ'), Icons.work_outline),
+    (RegExp('auto|vehicle'), Icons.directions_car_outlined),
+    (RegExp('photo'), Icons.photo_camera_outlined),
+  ];
+
+  /// The emoji some category names carry is replaced by the drawn icon.
+  static String label(String name) {
+    final text = name.replaceAll(RegExp(r'[\u2600-\u27BF\uFE0F]|[\uD800-\uDBFF][\uDC00-\uDFFF]'), '').trim();
+    return text.isEmpty ? name : text;
+  }
+
   @override
   Widget build(BuildContext context) => Live(app, (context) {
+        final c = HomeColors(context);
+        final products = type == 'products';
+        final mine = app.nearby.where((b) => b['type'] == type).toList();
+        final word = products ? 'shop' : 'provider';
+        String count(int n) => n == 0 ? 'Coming soon' : '$n $word${n == 1 ? '' : 's'}';
         final names = <String>{
-          for (final c in app.categories)
-            if (c['type'] == type) '${c['name']}',
-          for (final b in app.nearby)
-            if (b['type'] == type) '${b['category']}',
+          for (final x in app.categories)
+            if (x['type'] == type) '${x['name']}',
+          for (final b in mine) '${b['category']}',
         }.toList();
-        return Scaffold(
-          appBar: AppBar(title: Text(type == 'products' ? 'Products' : 'Services')),
-          body: GridView.count(padding: const EdgeInsets.all(16), crossAxisCount: 2, childAspectRatio: 2.0, crossAxisSpacing: 12, children: [
-            for (final name in names)
-              Panel(
-                onTap: () => push(context, CategoryPage(app, type, name)),
-                child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
-                  Text('${app.nearby.where((b) => b['type'] == type && b['category'] == name).length} ${type == 'products' ? 'Shops' : 'Providers'}',
-                      style: TextStyle(color: muted(context), fontSize: 12)),
+        int shops(String name) => mine.where((b) => b['category'] == name).length;
+        // Categories that have someone in them come first.
+        final ordered = [...names.where((n) => shops(n) > 0), ...names.where((n) => shops(n) == 0)];
+        final place = app.locality.isEmpty ? app.district : app.locality;
+        TextStyle style(double size, Color color, {bool bold = true}) =>
+            TextStyle(fontFamily: homeFont, fontSize: size, color: color, height: 1.25, fontWeight: bold ? FontWeight.w800 : FontWeight.w500);
+        Widget box(String name) {
+          final lower = name.toLowerCase();
+          final icon = _icons.where((i) => i.$1.hasMatch(lower)).map((i) => i.$2).firstOrNull ?? Icons.storefront;
+          return Material(
+            color: c.tile,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: c.line)),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: () => push(context, CategoryPage(app, type, name)),
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 104),
+                padding: const EdgeInsets.all(14),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Icon(icon, size: 28, color: c.green),
+                  const SizedBox(height: 10),
+                  Text(label(name), style: style(15, c.ink)),
+                  Text(count(shops(name)), style: style(12, c.soft, bold: false)),
                 ]),
+              ),
+            ),
+          );
+        }
+
+        return Scaffold(
+          backgroundColor: c.bg,
+          appBar: AppBar(backgroundColor: c.bg, title: Text(products ? 'Products' : 'Services', style: style(22, c.ink))),
+          body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
+            Container(
+              padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
+              margin: const EdgeInsets.only(bottom: 14),
+              decoration: BoxDecoration(color: c.tile, borderRadius: BorderRadius.circular(18), border: Border.all(color: c.line)),
+              child: Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(products ? 'Shop from your neighbours' : 'Get help from your neighbours', style: style(18, c.ink)),
+                    const SizedBox(height: 4),
+                    Text(mine.isEmpty ? 'Coming soon to $place' : '${count(mine.length)} in $place', style: style(12, c.soft, bold: false)),
+                  ]),
+                ),
+                const SizedBox(width: 10),
+                Icon(products ? Icons.shopping_cart : Icons.build, size: 46, color: c.green),
+              ]),
+            ),
+            for (var i = 0; i < ordered.length; i += 2)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: IntrinsicHeight(
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Expanded(child: box(ordered[i])),
+                    const SizedBox(width: 10),
+                    Expanded(child: i + 1 < ordered.length ? box(ordered[i + 1]) : const SizedBox()),
+                  ]),
+                ),
               ),
           ]),
         );
