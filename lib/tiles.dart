@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'api.dart';
 import 'buyer.dart';
 import 'extras.dart';
+import 'move.dart';
 import 'shop.dart';
 import 'state.dart';
 import 'ui.dart';
@@ -70,6 +71,7 @@ class ItemTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final products = b['type'] == 'products';
+    final move = b['type'] == 'move';
     final stars = [for (final r in app.reviews) if (r['item_id'] == item['id']) num0(r['rating'])];
     final price = num0(item['price']);
     final off = item['offer_price'] == null || price <= 0 ? 0 : ((price - num0(item['offer_price'])) * 100 / price).round();
@@ -83,7 +85,7 @@ class ItemTile extends StatelessWidget {
           AspectRatio(
             aspectRatio: 1.15,
             child: Stack(fit: StackFit.expand, children: [
-              Photo(firstPhoto(item), emoji: itemEmoji(item), height: 110, radius: 0),
+              Photo(firstPhoto(item), emoji: move ? '🚚' : itemEmoji(item), height: 110, radius: 0),
               Positioned(top: 4, right: 4, child: SaveHeart(app, '${item['id']}')),
               if (stars.isNotEmpty)
                 Positioned(
@@ -107,6 +109,7 @@ class ItemTile extends StatelessWidget {
                 alignment: Alignment.centerLeft,
                 child: Row(children: [
                   Text(money(priceOf(item)), style: TextStyle(color: accent(context), fontWeight: FontWeight.w900, fontSize: 15)),
+                  if (move) Text(' / ${item['unit']}', style: small),
                   if (off > 0) ...[
                     const SizedBox(width: 5),
                     Text(money(item['price']), style: small.copyWith(decoration: TextDecoration.lineThrough)),
@@ -116,7 +119,7 @@ class ItemTile extends StatelessWidget {
                 ]),
               ),
               if (showShop) Text('${b['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: small),
-              if (!products) Text('${item['duration'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: small),
+              if (!products) Text(move ? '${item['kind']} · ${vehicleCount(item)}' : '${item['duration'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: small),
               const SizedBox(height: 6),
               SizedBox(
                 height: 34,

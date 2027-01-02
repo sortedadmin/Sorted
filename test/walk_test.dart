@@ -15,6 +15,7 @@ class FakeApi implements Api {
   String? uid;
   final signals = StreamController<AuthSignal>.broadcast();
   final calls = <String>[];
+  bool withMove = false, moveFull = false;
   final now = DateTime.now().toIso8601String();
 
   @override
@@ -39,10 +40,16 @@ class FakeApi implements Api {
           'status': status, 'created_at': now,
         };
     return switch (table) {
-      'businesses' => [biz('b1', 'products', 'Grocery'), biz('b2', 'services', 'Repairs')],
+      'businesses' => [
+          biz('b1', 'products', 'Grocery'),
+          biz('b2', 'services', 'Repairs'),
+          if (withMove) {...biz('b3', 'move', 'Transport'), 'areas': ['Keonjhar']},
+        ],
       'items' => [
           {'id': 'i1', 'business_id': 'b1', 'name': 'Basmati rice 5 kg', 'price': 450, 'stock': 3, 'offer_price': 400, 'emoji': '📦', 'photos': <String>[]},
           {'id': 'i2', 'business_id': 'b1', 'name': 'Sold out dal', 'price': 90, 'stock': 0, 'emoji': '📦', 'photos': <String>[]},
+          if (withMove)
+            {'id': 'v1', 'business_id': 'b3', 'name': 'Tata Ace', 'price': 1100, 'kind': 'Pickup & Tempo', 'unit': 'hour', 'quantity': 2, 'checked': true, 'reg_no': 'OD09A1234', 'photos': <String>[]},
           {'id': 's1', 'business_id': 'b2', 'name': 'Fan repair', 'price': 200, 'duration': '45 mins', 'emoji': '🔧', 'photos': <String>[]},
         ],
       'reviews' => [
@@ -85,6 +92,11 @@ class FakeApi implements Api {
   Future<dynamic> rpc(String name, Rec params) async {
     calls.add(name);
     if (name == 'full_days') return ['2027-01-09'];
+    if (name == 'move_slots') {
+      return moveFull
+          ? {'free': false, 'busy': [{'from': '10:00 AM', 'to': '02:00 PM'}], 'times': ['02:00 PM']}
+          : {'free': true, 'busy': [], 'times': []};
+    }
     return name.startsWith('set_') ? 'OK' : null;
   }
 
@@ -110,6 +122,8 @@ class FakeApi implements Api {
   Future<Uint8List> downloadDoc(String path) async => Uint8List(1);
   @override
   Future<void> saveDoc(Rec row) async => calls.add('save ${row['kind']}');
+  @override
+  Future<void> saveVehicleDoc(Rec row) async => calls.add('vehicle ${row['kind']}');
   @override
   void subscribe(void Function() onChange) {}
 }
@@ -440,6 +454,48 @@ void main() {
     await t.pumpAndSettle();
     await tap(t, find.textContaining('Services'));
     await tap(t, tab('Profile'));
+    await finish(t);
+  });
+
+  testWidgets('move: a buyer hires a vehicle', (t) async {
+    await boot(t);
+    api.withMove = true;
+    await app.login('asha@example.com', 'secret1');
+    await t.pumpAndSettle();
+    await tap(t, find.text('Vehicles'));
+    expect(find.text('Hire a vehicle near you'), findsOneWidget);
+    api.moveFull = true;
+    await tap(t, find.text('Book'));
+    expect(find.text('Not available, choose another time'), findsOneWidget);
+    expect(find.text('Send request'), findsNothing);
+    api.moveFull = false;
+    await tap(t, find.text('02:00 PM'));
+    expect(find.text('₹4400'), findsOneWidget);
+    await t.enterText(find.widgetWithText(TextField, 'Pickup point or work site *'), 'Telkoi');
+    await tap(t, find.text('Send request'));
+    expect(api.calls, contains('create_move_booking'));
+    await finish(t);
+  });
+
+  testWidgets('move: the owner adds a vehicle with its papers', (t) async {
+    docPicker = (source) async => Uint8List(1);
+    await boot(t);
+    api.withMove = true;
+    await app.login('owner@example.com', 'secret1');
+    await t.pumpAndSettle();
+    app.activeBizId = 'b3';
+    app.changed();
+    await tap(t, tab('Vehicles'));
+    await tap(t, find.text('Add'));
+    await t.enterText(find.widgetWithText(TextField, 'Make and model *'), 'Bolero pickup');
+    await t.enterText(find.widgetWithText(TextField, 'Price (₹) *'), '900');
+    await t.scrollUntilVisible(find.widgetWithText(TextField, 'Registration number(s) *'), 200, scrollable: find.byType(Scrollable).first);
+    await t.enterText(find.widgetWithText(TextField, 'Registration number(s) *'), 'OD09B1111');
+    await tap(t, find.textContaining('Registration certificate'));
+    await tap(t, find.textContaining('Insurance'));
+    await tap(t, find.textContaining('Driver licence'));
+    await tap(t, find.text('Save vehicle'));
+    expect(api.calls, containsAll(['insert items', 'vehicle rc', 'vehicle insurance', 'vehicle licence']));
     await finish(t);
   });
 

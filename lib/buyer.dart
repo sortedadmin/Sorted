@@ -8,6 +8,7 @@ import 'bill.dart';
 import 'booking.dart';
 import 'extras.dart';
 import 'home.dart';
+import 'move.dart';
 import 'shop.dart';
 import 'state.dart';
 import 'tiles.dart';
@@ -124,7 +125,9 @@ class BizTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final items = b['items'] as List<Rec>;
-    final sub = b['type'] == 'services'
+    final sub = b['type'] == 'move'
+        ? '${liveVehicles(b).length} vehicle type${liveVehicles(b).length == 1 ? '' : 's'} to hire'
+        : b['type'] == 'services'
         ? (items.isEmpty ? 'No services yet' : 'From ${money(items.map(priceOf).reduce((a, c) => a < c ? a : c))}')
         : [if (b['delivery_enabled'] == true) 'Delivery', '${b['hours'] ?? ''}'].join(' · ');
     return Panel(
@@ -268,6 +271,7 @@ class CategoryPage extends StatelessWidget {
 }
 
 Future<void> book(BuildContext context, AppState app, Rec b, Rec item) async {
+  if (b['type'] == 'move') return bookVehicle(context, app, b, item);
   if (app.me == null) {
     toast('Please log in or create an account to continue.');
     app.leaveGuest();
@@ -325,7 +329,8 @@ class ShopPage extends StatelessWidget {
   Widget build(BuildContext context) => Live(app, (context) {
         final b = app.biz(bizId);
         if (b == null) return Scaffold(appBar: AppBar(), body: const Empty('This shop is no longer available.'));
-        final items = b['items'] as List<Rec>;
+        final move = b['type'] == 'move';
+        final items = move ? liveVehicles(b) : b['items'] as List<Rec>;
         final products = b['type'] == 'products';
         final reviews = app.reviews.where((r) => r['business_id'] == bizId && r['item_id'] == null).toList();
         final saved = app.saved.contains(bizId);
@@ -379,7 +384,7 @@ class ShopPage extends StatelessWidget {
               const SizedBox(height: 12),
             ],
             ShopHeader(b, rating: '${ratingText(b)} (${b['reviews_count'] ?? 0})'),
-            Heading(products ? 'Products' : 'Services'),
+            Heading(move ? 'Vehicles' : (products ? 'Products' : 'Services')),
             if (items.isEmpty) const Empty('Nothing listed yet.'),
             ItemGrid(app, [for (final item in items) (b, item)],
                 tagline: '${b['tagline'] ?? ''}'.isEmpty ? 'Thanks for shopping local' : '${b['tagline']}'),
@@ -455,6 +460,7 @@ class ItemPage extends StatelessWidget {
         if (b == null || found.isEmpty) return Scaffold(appBar: AppBar(), body: const Empty('This item is no longer available.'));
         final item = found.first;
         final products = b['type'] == 'products';
+        final move = b['type'] == 'move';
         final photos = photosOf(item);
         final reviews = app.reviews.where((r) => r['item_id'] == itemId).toList();
         return Scaffold(
@@ -472,14 +478,16 @@ class ItemPage extends StatelessWidget {
             const SizedBox(height: 12),
             Row(children: [
               Expanded(child: Text('${item['name']}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900))),
-              PriceText(item, size: 18),
+              move
+                  ? Text(vehicleRate(item), style: TextStyle(color: accent(context), fontSize: 18, fontWeight: FontWeight.w900))
+                  : PriceText(item, size: 18),
             ]),
-            Text('at ${b['name']} · ${products ? 'Stock: ${item['stock'] ?? 0}' : '${item['duration'] ?? ''}'}', style: TextStyle(color: muted(context))),
+            Text('at ${b['name']} · ${move ? '${item['kind']} · ${vehicleCount(item)}' : (products ? 'Stock: ${item['stock'] ?? 0}' : '${item['duration'] ?? ''}')}', style: TextStyle(color: muted(context))),
             const SizedBox(height: 12),
             Panel(child: Text('${item['description'] ?? ''}'.isEmpty ? 'No description provided.' : '${item['description']}')),
             products
                 ? Panel(child: Row(children: [const Expanded(child: Text('Quantity', style: TextStyle(fontWeight: FontWeight.w800))), QtyBox(app, b, item)]))
-                : FilledButton(onPressed: () => book(context, app, b, item), child: const Text('Book This Service')),
+                : FilledButton(onPressed: () => book(context, app, b, item), child: Text(move ? 'Book this vehicle' : 'Book This Service')),
             ReviewList(app, bizId, itemId, reviews),
           ]),
         );
@@ -783,13 +791,17 @@ class _BuyerCardState extends State<BuyerCard> {
           Icon(open ? Icons.expand_less : Icons.expand_more),
         ]),
         if (booking)
-          Line('${r['service_name']}\n${whenText(r)}', money(r['price']), bold: true)
+          Line('${r['service_name']}\n${whenText(r)}', bookingMoney(r), bold: true)
         else
           Line('${ymd(created(r))} · $count item${count == 1 ? '' : 's'}', money(r['total']), bold: true),
         if (open) ...[
           const Divider(),
           if (booking) ...[
             if ('${r['address'] ?? ''}'.isNotEmpty) Line('Address', '${r['address']}'),
+            if (r['start_at'] != null) Line('Duration', '${r['duration'] ?? ''}'),
+            if ('${r['drop_address'] ?? ''}'.isNotEmpty) Line('Drop', '${r['drop_address']}'),
+            if (r['start_at'] != null && r['status'] == 'Scheduled')
+              Text('✓ Booking confirmed: the owner accepted', style: TextStyle(color: accent(context), fontWeight: FontWeight.w800, fontSize: 12)),
             if (r['new_date'] != null) Line('Waiting for', 'the provider to accept ${r['new_date']}'),
             if (r['status'] == 'Scheduled' && r['time_by_seller'] == true && (slotAt(r['date'], r['time'])?.isAfter(DateTime.now()) ?? false))
               TextButton.icon(
@@ -800,7 +812,7 @@ class _BuyerCardState extends State<BuyerCard> {
                   await app.run(() async => app.api.rpc('decline_time', {'p_id': r['id']}), 'Booking cancelled');
                 },
               ),
-            if (const ['Requested', 'Scheduled'].contains(r['status']))
+            if (r['start_at'] == null && const ['Requested', 'Scheduled'].contains(r['status']))
               OutlinedButton.icon(
                   onPressed: () => reschedule(context, app, r), icon: const Icon(Icons.schedule, size: 18), label: const Text('Change date')),
           ] else ...[

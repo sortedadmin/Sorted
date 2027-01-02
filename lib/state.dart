@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
+import 'move.dart';
 
 final messenger = GlobalKey<ScaffoldMessengerState>();
 final navigator = GlobalKey<NavigatorState>();
@@ -50,6 +51,10 @@ String friendlyError(Object e) {
   bool has(String s) => m.contains(s) || code.contains(s);
   if (has('BLOCKED')) return 'Your account has been blocked. Contact SORTED support.';
   if (has('SHOP_NOT_AVAILABLE')) return 'This shop is not available right now.';
+  if (has('NOT_AVAILABLE')) return 'Not available, choose another time.';
+  if (has('ADDRESS_REQUIRED')) return 'Enter the pickup point or work site.';
+  if (has('TOO_FAR')) return 'Choose a date within the next 6 months.';
+  if (has('BAD_DURATION')) return 'Choose between 1 hour and 30 days.';
   if (has('TOO_MANY')) return 'You have sent too many reports today. Try again tomorrow.';
   if (has('SAME_SLOT')) return 'That is already the booked date.';
   if (has('DAY_FULL')) return 'That day is fully booked. Pick another date.';
@@ -100,6 +105,7 @@ class AppState extends ChangeNotifier {
   List<Rec> addresses = [];
   Set<String> stockAlerts = {}; // item ids the buyer is waiting for
   List<Rec> docs = []; // the seller's uploaded papers
+  List<Rec> vehicleDocs = [];
 
   /// Opens a shop from a notification; set by the app.
   void Function(String bizId)? openShop;
@@ -194,6 +200,7 @@ class AppState extends ChangeNotifier {
     addresses = [];
     stockAlerts = {};
     docs = [];
+    vehicleDocs = [];
     cart = {};
     fulfilment = {};
     saved = {};
@@ -227,7 +234,10 @@ class AppState extends ChangeNotifier {
           addresses = mine[0];
           stockAlerts = {for (final a in mine[1]) '${a['item_id']}'};
         }
-        if (isOwner) docs = await api.select('business_docs');
+        if (isOwner) {
+          docs = await api.select('business_docs');
+          vehicleDocs = await api.select('vehicle_docs');
+        }
         final fresh = p[2];
         // Announce notifications that arrived while the app is open.
         if (me != null && notifications.isNotEmpty || me != null && !loading) {
@@ -367,6 +377,8 @@ class AppState extends ChangeNotifier {
     return businesses.where((b) {
       if (approvalOf(b) != 'approved') return false;
       if ('${b['state'] ?? 'Odisha'}' != region) return false;
+      // Vehicle owners choose where they work, wherever they are based.
+      if (b['type'] == 'move') return liveVehicles(b).isNotEmpty && servesArea(b, district, locality);
       if ('${b['district'] ?? ''}'.trim().toLowerCase() != d) return false;
       return l.isEmpty || '${b['locality'] ?? ''}'.toLowerCase().contains(l);
     }).toList();

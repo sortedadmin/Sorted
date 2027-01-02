@@ -8,6 +8,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import 'api.dart';
+import 'move.dart';
 import 'state.dart';
 
 /// A narrow till receipt, like a supermarket bill. The receipt is drawn by
@@ -100,7 +101,7 @@ class Receipt extends StatelessWidget {
     final address = booking ? '${r['address'] ?? ''}' : '${drop?['address'] ?? ''}';
     final phone = '${drop?['phone'] ?? r['customer_phone'] ?? ''}';
     final items = booking
-        ? <Map<dynamic, dynamic>>[{'name': r['service_name'], 'qty': 1, 'price': r['price']}]
+        ? <Map<dynamic, dynamic>>[{'name': r['unit'] == 'km' ? '${r['service_name']} (${money(r['rate'])} per km)' : r['service_name'], 'qty': 1, 'price': r['price']}]
         : (r['items'] as List? ?? []).cast<Map<dynamic, dynamic>>();
     final qty = items.fold(0.0, (s, i) => s + num0(i['qty']));
     final small = width < 250;
@@ -166,7 +167,7 @@ class Receipt extends StatelessWidget {
             pair('Subtotal', n(r['subtotal'] ?? num0(r['total']) - num0(r['delivery_fee']))),
             pair('Delivery', n(r['delivery_fee'])),
           ],
-          pair('TOTAL', money(booking ? r['price'] : r['total']), big: true),
+          pair('TOTAL', booking ? bookingMoney(r) : money(r['total']), big: true),
           rule,
           centre('Thank you! Visit again'),
           centre('Ordered on SORTED'),

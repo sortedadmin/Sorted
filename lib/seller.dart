@@ -9,6 +9,7 @@ import 'booking.dart';
 import 'extras.dart';
 import 'buyer.dart';
 import 'locations.dart';
+import 'move.dart';
 import 'shop.dart';
 import 'state.dart';
 import 'ui.dart';
@@ -50,7 +51,7 @@ class SellerShell extends StatelessWidget {
               destinations: [
                 const NavigationDestination(icon: Icon(Icons.dashboard_outlined), label: 'Dashboard'),
                 const NavigationDestination(icon: Icon(Icons.storefront_outlined), label: 'Businesses'),
-                const NavigationDestination(icon: Icon(Icons.inventory_2_outlined), label: 'Products'),
+                NavigationDestination(icon: const Icon(Icons.inventory_2_outlined), label: app.activeBiz?['type'] == 'move' ? 'Vehicles' : 'Products'),
                 NavigationDestination(
                     icon: Badge(isLabelVisible: app.newWork > 0, label: Text('${app.newWork}'), child: const Icon(Icons.receipt_long_outlined)),
                     label: 'Orders'),
@@ -344,6 +345,7 @@ class _BusinessFormState extends State<BusinessForm> {
   late bool delivery = e['delivery_enabled'] == true;
   Uint8List? cover;
   bool busy = false;
+  late List<String> areas = [for (final a in (e['areas'] as List? ?? [])) '$a'];
   late Rec place = {'lat': e['lat'], 'lng': e['lng'], 'map_url': e['map_url']};
 
   List<String> get options {
@@ -361,10 +363,12 @@ class _BusinessFormState extends State<BusinessForm> {
 
   Future<void> save() async {
     final app = widget.app;
-    final cat = category == addNew ? newCategory.text.trim() : (category ?? options.first);
+    final move = type == 'move';
+    final cat = move ? 'Transport' : (category == addNew ? newCategory.text.trim() : (category ?? options.first));
     if ([name, address, locality, phone].any((c) => c.text.trim().isEmpty) || cat.isEmpty || district.isEmpty) {
       return toast('Fill in all the fields marked *', error: true);
     }
+    if (move && areas.isEmpty) return toast('Choose the areas you operate in', error: true);
     final limit = int.tryParse(perDay.text.trim()) ?? 0;
     if (type == 'services' && (limit < 1 || limit > 100)) return toast('Bookings per day must be 1 to 100', error: true);
     final need = docFields(type, cat);
@@ -380,7 +384,7 @@ class _BusinessFormState extends State<BusinessForm> {
     }
     setState(() => busy = true);
     final ok = await app.run(() async {
-      if (category == addNew) {
+      if (!move && category == addNew) {
         try {
           await app.api.insert('categories', {'type': type, 'name': cat});
         } catch (_) {
@@ -400,6 +404,7 @@ class _BusinessFormState extends State<BusinessForm> {
         'hours': hours.text.trim(),
         ...place,
         if (type == 'services') 'daily_limit': limit,
+        if (move) 'areas': areas,
         'delivery_enabled': type == 'products' && delivery,
         'delivery_fee': type == 'products' && delivery ? num0(fee.text) : 0,
         if (cover != null) 'cover_image': await app.api.upload(cover!),
@@ -417,7 +422,7 @@ class _BusinessFormState extends State<BusinessForm> {
           'owner_id': app.me!['id'],
           'distance': '0.1 km',
           'status': 'Open',
-          'cover_emoji': type == 'products' ? '🛍️' : '🛠️',
+          'cover_emoji': move ? '🚚' : (type == 'products' ? '🛍️' : '🛠️'),
           ...row,
         });
         app.activeBizId = bizId;
@@ -474,17 +479,26 @@ class _BusinessFormState extends State<BusinessForm> {
             const SizedBox(height: 12),
             field(name, 'Business Name *'),
             field(desc, 'Description'),
-            SegmentedButton<String>(
-              segments: const [ButtonSegment(value: 'products', label: Text('Products')), ButtonSegment(value: 'services', label: Text('Services'))],
-              selected: {type},
-              onSelectionChanged: (s) => setState(() {
-                type = s.first;
-                category = null;
-              }),
-            ),
-            const SizedBox(height: 12),
-            pick('Category', category ?? options.first, options, (v) => category = v, key: ValueKey(type)),
-            if (category == addNew) field(newCategory, 'New category name *'),
+            // A vehicle business stays one, and others can't turn into it.
+            if (e['type'] != 'move') ...[
+              SegmentedButton<String>(
+                segments: [
+                  const ButtonSegment(value: 'products', label: Text('Products')),
+                  const ButtonSegment(value: 'services', label: Text('Services')),
+                  if (widget.edit == null) const ButtonSegment(value: 'move', label: Text('MOVE')),
+                ],
+                selected: {type},
+                onSelectionChanged: (s) => setState(() {
+                  type = s.first;
+                  category = null;
+                }),
+              ),
+              const SizedBox(height: 12),
+            ],
+            if (type != 'move') ...[
+              pick('Category', category ?? options.first, options, (v) => category = v, key: ValueKey(type)),
+              if (category == addNew) field(newCategory, 'New category name *'),
+            ],
             PlaceField('State *', region, india.keys.toList(), (v) => setState(() {
                   region = v;
                   district = '';
@@ -497,6 +511,7 @@ class _BusinessFormState extends State<BusinessForm> {
             LocationSetter(value: place, onChanged: (v) => setState(() => place = v)),
             field(phone, 'Phone *', type: TextInputType.phone),
             field(hours, 'Hours'),
+            if (type == 'move') AreaPicker(state: region, district: district, areas: areas, onChanged: (v) => setState(() => areas = v)),
             if (type == 'services') field(perDay, 'Bookings you can take per day', type: TextInputType.number),
             if (type == 'products') ...[
               SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Offer delivery'), value: delivery, onChanged: (v) => setState(() => delivery = v)),
@@ -565,6 +580,12 @@ class CatalogTab extends StatelessWidget {
     final b = app.activeBiz;
     if (b == null) {
       return ListView(children: [Empty('Register a business first.', action: 'Go to Businesses', onAction: () => go(app, 1))]);
+    }
+    if (b['type'] == 'move') {
+      return ListView(padding: const EdgeInsets.all(16), children: [
+        if (app.myBiz.length > 1) ...[bizPicker(app), const SizedBox(height: 8)],
+        OwnerVehicles(app, b),
+      ]);
     }
     final items = b['items'] as List<Rec>;
     return ListView(padding: const EdgeInsets.all(16), children: [
@@ -770,7 +791,7 @@ class SellerOrders extends StatelessWidget {
     final orders = app.shopOrders, bookings = app.shopBookings;
     // A seller with only one kind of business sees just that list, without the switch.
     final sells = orders.isNotEmpty || app.myBiz.any((b) => b['type'] == 'products');
-    final serves = bookings.isNotEmpty || app.myBiz.any((b) => b['type'] == 'services');
+    final serves = bookings.isNotEmpty || app.myBiz.any((b) => b['type'] != 'products');
     final services = sells && serves ? app.showServices : serves;
     final list = services ? bookings : orders;
     final sorted = [...list.where((r) => r['id'] == app.highlight), ...list.where((r) => r['id'] != app.highlight)];
@@ -823,6 +844,7 @@ class _SellerCardState extends State<SellerCard> {
         );
 
     // Accepting a booking, or changing its time, means giving an arrival time.
+    final vehicle = booking && r['start_at'] != null; // the buyer already chose the time
     Future<void> arrive(String done) async {
       final time = await askArrival(context, app, r, r['date'], preference: r['preference']);
       if (time != null) await app.run(() async => app.api.rpc('accept_booking', {'p_id': id, 'p_time': time}), done);
@@ -831,7 +853,7 @@ class _SellerCardState extends State<SellerCard> {
     Widget? action;
     if (status == (booking ? 'Requested' : 'Pending')) {
       action = Row(children: [
-        Expanded(child: FilledButton(onPressed: () => booking ? arrive('Booking accepted') : setStatus(app, id, 'Preparing', booking: false), child: const Text('Accept'))),
+        Expanded(child: FilledButton(onPressed: () => vehicle ? setStatus(app, id, 'Scheduled', booking: true) : (booking ? arrive('Booking accepted') : setStatus(app, id, 'Preparing', booking: false)), child: const Text('Accept'))),
         const SizedBox(width: 10),
         OutlinedButton(
           onPressed: () => declineWithReason(context, app, r, booking),
@@ -842,8 +864,10 @@ class _SellerCardState extends State<SellerCard> {
       action = null;
     } else if (booking && status == 'Scheduled') {
       action = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        OutlinedButton.icon(onPressed: () => arrive('Arrival time changed'), icon: const Icon(Icons.schedule, size: 18), label: const Text('Change arrival time')),
-        const SizedBox(height: 6),
+        if (!vehicle) ...[
+          OutlinedButton.icon(onPressed: () => arrive('Arrival time changed'), icon: const Icon(Icons.schedule, size: 18), label: const Text('Change arrival time')),
+          const SizedBox(height: 6),
+        ],
         gate('Mark Completed', 'Completed'),
       ]);
     } else if (!booking && status == 'Preparing') {
@@ -864,7 +888,7 @@ class _SellerCardState extends State<SellerCard> {
           Pill(status),
           Icon(open ? Icons.expand_less : Icons.expand_more),
         ]),
-        Line('${r['customer_name']}', money(booking ? r['price'] : r['total']), bold: true),
+        Line('${r['customer_name']}', booking ? bookingMoney(r) : money(r['total']), bold: true),
         Text(
           booking ? whenText(r) : '${delivery ? 'Delivery' : 'Pickup'} · ${ymd(created(r))} ${clock(created(r))}',
           style: TextStyle(color: muted(context), fontSize: 12),
@@ -892,6 +916,8 @@ class _SellerCardState extends State<SellerCard> {
           Line('Phone', '${r['customer_phone'] ?? '—'}'),
           Line('Email', '${r['customer_email'] ?? '—'}'),
           if (booking && '${r['address'] ?? ''}'.isNotEmpty) Line('Address', '${r['address']}'),
+          if (vehicle) Line('Duration', '${r['duration'] ?? ''}'),
+          if (vehicle && '${r['drop_address'] ?? ''}'.isNotEmpty) Line('Drop', '${r['drop_address']}'),
           if (!booking) ...[
             const SizedBox(height: 8),
             OrderItems(r['items'] as List? ?? const []),

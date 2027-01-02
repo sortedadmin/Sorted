@@ -32,6 +32,7 @@ abstract class Api {
   Future<String> uploadDoc(Uint8List bytes);
   Future<Uint8List> downloadDoc(String path);
   Future<void> saveDoc(Rec row);
+  Future<void> saveVehicleDoc(Rec row);
 }
 
 class Denied implements Exception {
@@ -56,7 +57,7 @@ class SupabaseApi implements Api {
   @override
   Future<List<Rec>> select(String table, {bool newestFirst = true}) async {
     final q = sb.from(table).select();
-    if (table == 'categories' || table == 'handover_codes' || table == 'business_docs') return List<Rec>.from(await q);
+    if (table == 'categories' || table == 'handover_codes' || table == 'business_docs' || table == 'vehicle_docs') return List<Rec>.from(await q);
     return List<Rec>.from(await q.order('created_at', ascending: !newestFirst));
   }
 
@@ -132,6 +133,12 @@ class SupabaseApi implements Api {
   @override
   Future<void> saveDoc(Rec row) async {
     final r = await sb.from('business_docs').upsert(row, onConflict: 'business_id,kind').select('id');
+    if (r.isEmpty) throw Denied();
+  }
+
+  @override
+  Future<void> saveVehicleDoc(Rec row) async {
+    final r = await sb.from('vehicle_docs').upsert(row, onConflict: 'item_id,kind').select('id');
     if (r.isEmpty) throw Denied();
   }
 

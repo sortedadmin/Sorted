@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'api.dart';
 import 'buyer.dart';
+import 'move.dart';
 import 'shop.dart';
 import 'state.dart';
 import 'ui.dart';
@@ -59,7 +60,7 @@ const _quick = [
   (Icons.restaurant, 'Food &\nRestaurants', 'products', 'Food'),
   (Icons.local_hospital_outlined, 'Healthcare', 'products', 'Pharmacy'),
   (Icons.home, 'Home\nServices', 'services', 'Home Services'),
-  (Icons.directions_car, 'Vehicles', 'services', 'Automotive'),
+  (Icons.directions_car, 'Vehicles', 'move', 'Transport'),
   (Icons.school_outlined, 'Tutoring', 'services', 'Education'),
   (Icons.spa_outlined, 'Beauty &\nWellness', 'services', 'Beauty'),
 ];
@@ -300,9 +301,33 @@ class _HomeTabState extends State<HomeTab> {
                 SizedBox(width: 17 * u),
                 big('services', 'Services', 'Find people who\ncan get things done.', Icons.build, 'assets/home/tech.png', 310),
               ]),
+              SizedBox(height: 17 * u),
+              Material(
+                color: const Color(0xFF06452C),
+                borderRadius: BorderRadius.circular(28 * u),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(28 * u),
+                  onTap: () => push(context, MovePage(app)),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 30 * u, vertical: 26 * u),
+                    child: Row(children: [
+                      Icon(Icons.local_shipping, color: Colors.white, size: 68 * u),
+                      SizedBox(width: 26 * u),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('MOVE', style: _t(at(38, 15), Colors.white)),
+                          Text('Hire autos, taxis, trucks and JCBs', style: _t(at(22, 10), Colors.white, bold: false, height: 1.35)),
+                        ]),
+                      ),
+                      Icon(Icons.arrow_forward, color: Colors.white, size: 40 * u),
+                    ]),
+                  ),
+                ),
+              ),
               head('Quick Access', open: allCategories, toggle: () => setState(() => allCategories = !allCategories)),
               Wrap(spacing: 10 * u, runSpacing: 10 * u, children: [
-                for (final (icon, label, type, name) in _quick) quick(icon, label, () => push(context, CategoryPage(app, type, name))),
+                for (final (icon, label, type, name) in _quick)
+                  quick(icon, label, () => push(context, type == 'move' ? MovePage(app) : CategoryPage(app, type, name))),
                 for (final (type, name) in others) quick(Icons.grid_view, name, () => push(context, CategoryPage(app, type, name))),
               ]),
               head('Popular Near You', open: allShops, toggle: popular.length > 3 ? () => setState(() => allShops = !allShops) : null),

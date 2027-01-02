@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 
 import 'api.dart';
 import 'extras.dart';
+import 'move.dart';
 import 'state.dart';
 import 'ui.dart';
 
@@ -97,6 +98,7 @@ class ShopHeader extends StatelessWidget {
     final line = [
       if ('${b['hours'] ?? ''}'.isNotEmpty) '${b['hours']}',
       if (b['type'] == 'products') b['delivery_enabled'] == true ? 'Delivery +${money(b['delivery_fee'])}' : 'Self-pickup',
+      if (b['type'] == 'move') 'With driver',
     ];
     final gst = '${b['gst_no'] ?? ''}';
     final numbers = [
@@ -145,6 +147,7 @@ class ShopHeader extends StatelessWidget {
             TextSpan(text: '● ${b['status']}', style: TextStyle(color: open ? accent(context) : const Color(0xFFF43F5E), fontWeight: FontWeight.w800)),
             for (final part in line) TextSpan(text: ' · $part'),
           ]), style: const TextStyle(fontSize: 12)),
+          if (b['type'] == 'move') Text('Serves: ${areasOf(b).map(areaLabel).join(', ')}', style: small),
           if (numbers.isNotEmpty) Text(numbers.join(' · '), style: TextStyle(color: muted(context), fontSize: 11)),
           const Divider(height: 14),
           Row(children: [

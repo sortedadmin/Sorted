@@ -315,7 +315,7 @@ Future<void> pickLocation(BuildContext context, AppState app) async {
 
 Future<void> shareShop(Rec b) async {
   final url = 'https://sortedindia.pages.dev/?business=${b['id']}';
-  final text = '${b['name']} 🛍️\n${b['type'] == 'services' ? 'Book' : 'Order'} online on SORTED:\n$url';
+  final text = '${b['name']} 🛍️\n${b['type'] == 'products' ? 'Order' : 'Book'} online on SORTED:\n$url';
   // Some apps drop the caption, so the link is also copied ready to paste.
   Clipboard.setData(ClipboardData(text: url));
   XFile? cover;
