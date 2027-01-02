@@ -199,13 +199,20 @@ try{applyTheme(JSON.parse(localStorage.getItem('sorted.theme'))||'dark');}catch(
   .lightbox-close{position:absolute;top:14px;right:14px;padding:8px;border-radius:999px;background:rgba(255,255,255,0.1);}
   .lightbox-nav{position:absolute;top:50%;transform:translateY(-50%);padding:10px;border-radius:999px;background:rgba(255,255,255,0.1);}
   .remove-photo{font-size:10px;font-weight:700;color:var(--rose);margin-top:5px;display:inline-block;cursor:pointer;}
-  .shop-card{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px;}
-  .shop-card h2{font-size:18px;font-weight:900;color:var(--strong);margin:0;}
-  .shop-card p{font-size:11px;color:var(--muted);margin:3px 0 0;}
+  .shop-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:10px 12px;}
+  .sc-top{display:flex;gap:10px;align-items:center;}
+  .shop-card h2{flex:1;min-width:0;font-size:17px;font-weight:900;color:var(--strong);margin:0;}
+  .shop-card p{font-size:12px;color:var(--muted);margin:2px 0 0;}
+  .shop-card p.sc-line{color:var(--text);margin-top:5px;}
+  .shop-card p.sc-docs{font-size:11px;}
+  .sc-docs span{white-space:nowrap;}
+  .sc-rate{flex:none;background:rgba(245,179,1,.18);color:var(--strong);border-radius:20px;padding:1px 9px;font-size:12px;font-weight:700;}
   .shop-logo{width:56px;height:56px;flex:none;border-radius:50%;object-fit:cover;}
-  .shop-address{display:flex;align-items:center;gap:10px;margin-top:8px;background:var(--green-dim);border-radius:14px;padding:10px 12px;font-size:12px;}
-  .shop-address>a,.shop-address>div{flex:1;min-width:0;display:flex;align-items:center;gap:8px;color:var(--text);text-decoration:none;}
-  .shop-address em{display:block;font-style:normal;font-size:10px;color:var(--accent);}
+  .shop-address{display:flex;align-items:center;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:12px;font-weight:700;}
+  .shop-address .where{flex:1;min-width:0;display:flex;align-items:center;gap:6px;color:var(--text);text-decoration:none;}
+  .shop-address .where svg{width:16px;height:16px;flex:none;color:var(--accent);}
+  .sc-btn{width:34px;height:34px;flex:none;border-radius:50%;background:var(--green-dim);color:var(--accent);display:flex;align-items:center;justify-content:center;}
+  .sc-btn svg{width:17px;height:17px;}
   .tagline-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;border-radius:14px;padding:14px;background:var(--green-dim2);color:var(--accent);font-family:Georgia,serif;font-size:17px;}
   .shop-page .btn-green,.shop-page .tile-btn{color:var(--on-green,#000);}
   .upload-box{display:flex;align-items:center;justify-content:center;width:100%;height:96px;border-radius:12px;border:2px dashed var(--line);background:rgba(var(--tint),0.6);overflow:hidden;position:relative;cursor:pointer;}
@@ -2493,7 +2500,7 @@ function renderBizProfile(){
   const reviews=db.reviews[b.id]||[];
   prefetchCover(b);
   const d=phoneDigits(b.contact),way=directionsUrl(b),place=b.address||[b.locality,b.district].filter(Boolean).join(', ');
-  const round=(href,label,icon)=>`<a href="${esc(href)}" aria-label="${label}" title="${label}" ${icon==='chat'?'target="_blank" rel="noopener"':''} style="width:40px;height:40px;flex:none;border-radius:50%;background:var(--green);color:var(--on-green,#000);display:flex;align-items:center;justify-content:center;">${contactIcons[icon]()}</a>`;
+  const round=(href,label,icon)=>`<a class="sc-btn" href="${esc(href)}" aria-label="${label}" title="${label}" ${icon==='chat'?'target="_blank" rel="noopener"':''}>${contactIcons[icon]()}</a>`;
   return`<div class="shop-page" style="${themeStyle(b.theme)}">
     <div class="profile-cover" style="height:auto;min-height:120px;background:var(--chip);">
       ${b.coverImage?`<img src="${esc(b.coverImage)}" alt="${esc(b.name)}" style="width:100%;height:auto;max-height:320px;object-fit:contain;display:block;">`:`<div style="height:160px;">${coverImgHtml(b)}</div>`}
@@ -2508,20 +2515,25 @@ function renderBizProfile(){
     </div>
     <div class="section" style="padding-bottom:0;">
       <div class="shop-card">
-        ${b.logoImage?`<img class="shop-logo" src="${esc(b.logoImage)}" alt="">`:''}
-        <div style="min-width:0;">
-          <h2>${esc(b.name)} ${certTick(b)}${b.premium?` <span style="color:var(--accent);">${I.award}</span>`:''}</h2>
-          <p>${esc(b.description)}</p>
-          <p>★ ${b.reviewsCount?b.rating.toFixed(1)+' ('+b.reviewsCount+')':'New'} · ${esc(b.hours)} · <span style="color:var(--accent);font-weight:700;">${esc(b.status)}</span></p>
+        <div class="sc-top">
+          ${b.logoImage?`<img class="shop-logo" src="${esc(b.logoImage)}" alt="">`:''}
+          <div style="flex:1;min-width:0;">
+            <div style="display:flex;align-items:flex-start;gap:8px;">
+              <h2>${esc(b.name)} ${certTick(b)}${b.premium?` <span style="color:var(--accent);">${I.award}</span>`:''}</h2>
+              <span class="sc-rate">★ ${b.reviewsCount?b.rating.toFixed(1)+' ('+b.reviewsCount+')':'New (0)'}</span>
+            </div>
+            ${b.description?`<p>${esc(b.description)}</p>`:''}
+          </div>
+        </div>
+        <p class="sc-line"><b style="color:${b.status==='Open'?'var(--accent)':'#f43f5e'};">● ${esc(b.status)}</b>${[b.hours,b.type==='products'?(b.deliveryEnabled?'Delivery +₹'+b.deliveryFee:'Self-pickup'):''].filter(Boolean).map(x=>' · '+esc(x)).join('')}</p>
+        ${(b.gstNo||b.fssaiNo||b.drugNo)?`<p class="sc-docs">${[[/^\d{2}[A-Z]{5}\d{4}[A-Z0-9]{3}$/.test(b.gstNo||'')?'GSTIN':'Reg. no.',b.gstNo],['FSSAI',b.fssaiNo],['Drug licence',b.drugNo]].filter(x=>x[1]).map(x=>`<span>${x[0]} ${esc(x[1])}</span>`).join(' · ')}</p>`:''}
+        <div class="shop-address">
+          ${way?`<a class="where" href="${esc(way)}" target="_blank" rel="noopener">${I.pin}<span>${esc(place)} ›</span></a>`:`<div class="where">${I.pin}<span>${esc(place)}</span></div>`}
+          ${d?round('tel:+'+d,'Call','call')+round('https://wa.me/'+d,'WhatsApp','chat'):''}
+          ${way?`<a class="sc-btn" href="${esc(way)}" target="_blank" rel="noopener" aria-label="Directions" title="Directions">${hi('<path d="M21 3 3 10.5l7.5 3L13.5 21Z"/>')}</a>`:''}
         </div>
       </div>
-      <div class="shop-address">
-        ${way?`<a href="${esc(way)}" target="_blank" rel="noopener">${I.pin}<span>${esc(place)}<em>Tap for directions</em></span></a>`:`<div>${I.pin}<span>${esc(place)}</span></div>`}
-        ${d?round('tel:+'+d,'Call','call')+round('https://wa.me/'+d,'WhatsApp','chat'):''}
-      </div>
-      <p class="small-muted" style="margin:8px 2px 0;">${[b.category,b.type==='products'?(b.deliveryEnabled?'Delivery +₹'+b.deliveryFee:'Self-pickup only'):''].filter(Boolean).map(esc).join(' · ')}</p>
       ${b.sellerPhoto?`<div style="display:flex;align-items:center;gap:8px;margin-top:8px;"><img src="${esc(b.sellerPhoto)}" alt="Seller" style="width:40px;height:40px;border-radius:50%;object-fit:cover;"><span class="small-muted">Meet the seller</span></div>`:''}
-      ${[['GST/Reg',b.gstNo],['FSSAI',b.fssaiNo],['Drug licence',b.drugNo]].filter(x=>x[1]).map(x=>`<p class="small-muted" style="margin:4px 2px 0;">${x[0]}: ${esc(x[1])}</p>`).join('')}
     </div>
     <div class="section">
       <div class="section-title" style="margin-top:0;">${b.type==='products'?'Products':'Services'}</div>
