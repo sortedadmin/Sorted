@@ -330,6 +330,20 @@ try{applyTheme(JSON.parse(localStorage.getItem('sorted.theme'))||'dark');}catch(
   .h-reg .awn{position:absolute;right:calc(170*var(--u));bottom:calc(-8*var(--u));width:calc(160*var(--u));height:calc(74*var(--u));transform:skewX(-28deg);opacity:.45;background:repeating-linear-gradient(90deg,#22a836 0 calc(22*var(--u)),transparent 0 calc(44*var(--u)));border-radius:0 0 calc(20*var(--u)) calc(20*var(--u));}
   .h-reg .btn{position:relative;z-index:1;display:flex;align-items:center;gap:calc(10*var(--u));background:#06452c;color:#fff;border-radius:999px;padding:calc(18*var(--u)) calc(22*var(--u));font-weight:700;font-size:max(10px,calc(22*var(--u)));white-space:nowrap;}
   .h-reg .btn svg{width:calc(24*var(--u));height:calc(24*var(--u));}
+  .catpage{padding:6px 16px 24px;font-family:'SortedHome',sans-serif;color:var(--h-ink);}
+  #app:has(.catpage){background:var(--h-bg);}
+  .catpage button{font-family:inherit;color:var(--h-ink);text-align:left;}
+  .catpage .cat-back{display:flex;align-items:center;gap:10px;font-size:21px;padding:6px 0 14px;}
+  .cat-back svg{width:22px;height:22px;}
+  .cat-hero{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--h-tile);border:1px solid var(--h-line);border-radius:18px;padding:18px 16px;}
+  .cat-hero b{display:block;font-size:18px;}
+  .cat-hero span{display:block;font-size:12px;color:var(--h-soft);margin-top:4px;}
+  .cat-hero>svg{width:46px;height:46px;flex-shrink:0;color:var(--h-green);}
+  .cat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px;}
+  .catpage .cat-box{display:flex;flex-direction:column;align-items:flex-start;min-height:104px;background:var(--h-tile);border:1px solid var(--h-line);border-radius:16px;padding:14px;min-width:0;}
+  .cat-box svg{width:28px;height:28px;color:var(--h-green);margin-bottom:10px;}
+  .cat-box b{font-size:15px;line-height:1.25;overflow-wrap:anywhere;}
+  .cat-box span{font-size:12px;color:var(--h-soft);margin-top:3px;}
   .bottomnav .nav-btn{min-width:56px;border-bottom:3px solid transparent;}
   .bottomnav .nav-btn.active{border-bottom-color:var(--accent);}
   .bottomnav .nav-btn svg{width:23px;height:23px;}
@@ -2353,16 +2367,43 @@ function renderHome(){
   </div></div>`;
 }
 
+const CAT_ICONS=[
+  [/grocer|vegetable|fruit/,'<path d="M4 9h16l-1.5 11h-13ZM8 9l3-6M16 9l-3-6M9 13v3M15 13v3"/>'],
+  [/food|restaurant|baker|cafe|sweet/,'<path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M18 3c-3 2-3 8-2 11h2v7Z"/>'],
+  [/electronic|mobile/,'<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18h2"/>'],
+  [/fashion|cloth/,'<path d="M8 3 3 6.5 5.5 11 7 10v11h10V10l1.5 1L21 6.5 16 3a4 4 0 0 1-8 0Z"/>'],
+  [/pharma|medic|health/,'<circle cx="12" cy="12" r="9.5"/><path d="M12 7.5v9M7.5 12h9"/>'],
+  [/book|stationer/,'<path d="M4 19V5a2 2 0 0 1 2-2h14v15H6a2 2 0 0 0 0 4h14M8 7h8"/>'],
+  [/furnitur|living/,'<path d="M6 11V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v5M3 11h3v3h12v-3h3v7H3ZM6 18v2M18 18v2"/>'],
+  [/hardware|carpent/,'<path d="m14 7 3 3M12 9 3 18l3 3 9-9M10 5c3-3 8-3 11 2l-3 4-6-6Z"/>'],
+  [/pet/,'<circle cx="6" cy="10" r="2"/><circle cx="10" cy="5.5" r="2"/><circle cx="14" cy="5.5" r="2"/><circle cx="18" cy="10" r="2"/><path d="M12 11c-3 0-6 4-6 6.5S9 20 12 19s6 2 6-1.5S15 11 12 11Z"/>'],
+  [/construct/,'<path d="M4 21V5l8-2v18M12 9h8v12M2 21h20M7 8h2M7 12h2M7 16h2M16 13h1M16 17h1"/>'],
+  [/repair|plumb|electric/,'<path d="M21.7 6.3a6 6 0 0 1-7.8 7.6L7 20.8a2.6 2.6 0 0 1-3.7-3.7l6.9-6.9a6 6 0 0 1 7.6-7.8L14 6.2 15 9l2.8 1Z"/>'],
+  [/beauty|salon/,'<path d="M12 19c-4-3-4-10 0-14 4 4 4 11 0 14ZM12 19c-6 1-10-3-10-9 5 0 9 3 10 9ZM12 19c6 1 10-3 10-9-5 0-9 3-10 9Z"/>'],
+  [/educat|tutor/,'<path d="m2 9 10-5 10 5-10 5ZM6 11v5c3 3 9 3 12 0v-5M22 9v6"/>'],
+  [/home/,'<path d="M3 11 12 3l9 8M5 10v11h14V10M10 21v-6h4v6"/>'],
+  [/professional|financ/,'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V4h6v3M3 13h18"/>'],
+  [/auto|vehicle/,'<path d="M3 17v-6l2-1 2-5h10l2 5 2 1v6ZM5 17v2h3v-2M16 17v2h3v-2M7 10h10M7 14h1M16 14h1"/>'],
+  [/photo/,'<path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="4"/>'],
+];
+// The emoji some category names carry is replaced by the drawn icon.
+const catLabel=c=>c.replace(/[\p{Extended_Pictographic}\uFE0F]/gu,'').trim()||c;
+function renderCategoryGrid(type){
+  const products=type==='products';
+  const mine=customerVisibleBusinesses().filter(b=>b.type===type);
+  const rows=st.categories[type].map(c=>({c,n:mine.filter(b=>b.category===c).length})).sort((a,b)=>(b.n?1:0)-(a.n?1:0));
+  const word=products?'shop':'provider';
+  const count=n=>n?`${n} ${word}${n===1?'':'s'}`:'Coming soon';
+  const place=esc(st.locationLocality||st.locationDistrict||'your area');
+  return`<div class="catpage">
+    <button class="cat-back" onclick="st.cType=null;render()">${I.back}<b>${products?'Products':'Services'}</b></button>
+    <div class="cat-hero"><div><b>${products?'Shop from your neighbours':'Get help from your neighbours'}</b><span>${mine.length?`${count(mine.length)} in ${place}`:`Coming soon to ${place}`}</span></div>${products?HI.cart:HI.wrench}</div>
+    <div class="cat-grid">${rows.map(({c,n})=>`<button class="cat-box" onclick="st.cCategory='${esc(c)}';render()">${hi((CAT_ICONS.find(([re])=>re.test(c.toLowerCase()))||[0,'<path d="M3 9l1.5-5h15L21 9v12H3ZM3 9h18"/>'])[1])}<b>${esc(catLabel(c))}</b><span>${count(n)}</span></button>`).join('')}</div>
+  </div>`;
+}
+
 function renderProductsBrowse(){
-  if(!st.cCategory)return`<div class="section">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-      <button onclick="st.cType=null;render()" style="display:flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:var(--muted);">${I.back} Back</button>
-      <span style="font-size:11px;font-weight:900;color:var(--accent);text-transform:uppercase;">Products</span>
-    </div>
-    <div class="grid2">${st.categories.products.map(cat=>{
-      const cnt=customerVisibleBusinesses().filter(b=>b.type==='products'&&b.category===cat).length;
-      return`<button class="cat-card" style="padding:14px;" onclick="st.cCategory='${esc(cat)}';render()"><span style="font-size:12px;font-weight:700;color:var(--text);display:block;">${esc(cat)}</span><span class="small-muted" style="font-weight:700;display:block;margin-top:4px;">${cnt} Shops</span></button>`;
-    }).join('')}</div></div>`;
+  if(!st.cCategory)return renderCategoryGrid('products');
   const list=customerVisibleBusinesses().filter(b=>b.type==='products'&&b.category===st.cCategory);
   return`<div class="section">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
@@ -2381,15 +2422,7 @@ function renderProductsBrowse(){
 }
 
 function renderServicesBrowse(){
-  if(!st.cCategory)return`<div class="section">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-      <button onclick="st.cType=null;render()" style="display:flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:var(--muted);">${I.back} Back</button>
-      <span style="font-size:11px;font-weight:900;color:var(--accent);text-transform:uppercase;">Services</span>
-    </div>
-    <div class="grid2">${st.categories.services.map(cat=>{
-      const cnt=customerVisibleBusinesses().filter(b=>b.type==='services'&&b.category===cat).length;
-      return`<button class="cat-card" style="padding:14px;" onclick="st.cCategory='${esc(cat)}';render()"><span style="font-size:12px;font-weight:700;color:var(--text);display:block;">${esc(cat)}</span><span class="small-muted" style="font-weight:700;display:block;margin-top:4px;">${cnt} Providers</span></button>`;
-    }).join('')}</div></div>`;
+  if(!st.cCategory)return renderCategoryGrid('services');
   const list=customerVisibleBusinesses().filter(b=>b.type==='services'&&b.category===st.cCategory);
   return`<div class="section">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
