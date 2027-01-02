@@ -296,6 +296,24 @@ try{applyTheme(JSON.parse(localStorage.getItem('sorted.theme'))||'dark');}catch(
   .h-banner b{display:block;font-weight:800;font-size:calc(47*var(--u));line-height:1.24;letter-spacing:-.02em;white-space:nowrap;}
   .h-banner span{display:block;margin-top:calc(16*var(--u));font-weight:600;font-size:max(10px,calc(25*var(--u)));line-height:1.3;width:calc(350*var(--u));}
   .h-banner svg{position:absolute;left:calc(390*var(--u));top:calc(34*var(--u));width:calc(56*var(--u));color:var(--h-green);}
+  .home .h-move,.h-move *{color:#fff;}
+  .home .h-move{display:flex;align-items:center;gap:12px;width:100%;margin-top:10px;padding:14px 16px;border-radius:14px;background:#0b5c3e;color:#fff;text-align:left;font-family:inherit;}
+  .h-move svg{width:26px;height:26px;flex:none;}
+  .h-move span{flex:1;}.h-move b{display:block;font-size:19px;}.h-move small{font-size:12px;}
+  .move-h{font-size:15px;margin:18px 0 10px;}
+  .move-row{display:flex;gap:10px;border:1px solid var(--h-line);border-radius:14px;padding:10px;margin-bottom:8px;cursor:pointer;}
+  .move-row .pic{width:60px;height:60px;flex:none;border-radius:10px;overflow:hidden;background:var(--h-tile);display:flex;align-items:center;justify-content:center;color:var(--accent);}
+  .move-row .pic img{width:100%;height:100%;object-fit:cover;}.move-row .pic svg{width:30px;height:30px;}
+  .move-row .mid{flex:1;min-width:0;}.move-row .mid>b{display:block;font-size:13px;}.move-row .mid>span{font-size:11px;opacity:.75;}
+  .move-row .mid>div{display:flex;align-items:center;gap:8px;margin-top:6px;}
+  .move-row em{font-style:normal;font-weight:800;color:var(--accent);font-size:13px;}.move-row small{font-size:11px;flex:1;}
+  .catpage .move-row button{background:var(--accent);color:var(--on-green);border-radius:8px;padding:6px 16px;font-size:12px;font-weight:800;text-align:center;}
+  .move-full{background:rgba(244,63,94,.12);color:var(--rose);border-radius:10px;padding:10px;font-size:12px;}.move-full span{display:block;font-size:11px;margin-top:2px;}
+  .move-times,.move-chips{display:flex;flex-wrap:wrap;gap:8px;}.move-chips{margin-top:10px;}
+  .move-times button,.move-chip{border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:11px;font-weight:700;color:var(--soft);}
+  .move-chip.on{background:var(--accent);border-color:var(--accent);color:var(--on-green);}
+  .move-total{display:flex;justify-content:space-between;margin-bottom:10px;font-size:13px;color:var(--text);}
+  .tile-img>svg{width:44px;height:44px;color:var(--accent);}
   .h-two{display:grid;grid-template-columns:1fr 1fr;gap:calc(17*var(--u));margin-top:calc(50*var(--u));}
   .home .h-big{position:relative;height:calc(355*var(--u));border-radius:calc(28*var(--u));border:1px solid var(--h-line);background:var(--h-tile);overflow:hidden;padding:0;}
   .h-big .wave{position:absolute;left:0;right:0;bottom:0;width:100%;height:50%;}
@@ -402,6 +420,7 @@ const toItem=r=>{
   if(r.stock!=null)it.stock=r.stock;
   if(r.duration)it.duration=r.duration;
   if(r.emoji)it.emoji=r.emoji;
+  if(r.kind)Object.assign(it,{kind:r.kind,unit:r.unit,quantity:r.quantity,bufferMin:r.buffer_min,regNo:r.reg_no||'',checked:!!r.checked,checkNote:r.check_note||'',image:r.photos?.[0]||'🚚'});
   return it;
 };
 const common=r=>({id:r.id,bizId:r.business_id,bizName:r.business_name,customerName:r.customer_name,customerEmail:r.customer_email,customerPhone:r.customer_phone,status:r.status,customerId:r.customer_id,timestamp:Date.parse(r.created_at)});
@@ -418,16 +437,18 @@ async function load(){
   ]).then(a=>a.map(ok));
   let addresses=[],alerts=[],docs=[];
   if(u)docs=ok(await sb.from('business_docs').select('business_id,kind,path'));
+  const vdocs=u?ok(await sb.from('vehicle_docs').select('item_id,kind,path')):[];
   if(u)[addresses,alerts]=await Promise.all([sb.from('addresses').select('*').order('created_at'), sb.from('stock_alerts').select('item_id')]).then(a=>a.map(ok));
   // Only the buyer can read a handover code; sellers get an empty list.
   const codeOf={};
   codes.forEach(c=>codeOf[c.order_id||c.booking_id]=c.code);
   const reviewMap={};
   reviews.forEach(r=>(reviewMap[r.item_id||r.business_id]??=[]).push({id:r.id,customerName:r.customer_name,rating:r.rating,comment:r.comment,reply:r.reply||''}));
+  const vdocsOf=id=>vdocs.filter(d=>d.item_id===id).map(d=>({kind:d.kind,path:d.path}));
   return {
-    businesses:biz.map(b=>({id:b.id,ownerEmail:u&&b.owner_id===u.id?u.email:'',name:b.name,description:b.description,type:b.type,category:b.category,rating:Number(b.rating),reviewsCount:b.reviews_count,distance:b.distance,status:b.status,state:b.state,district:b.district,locality:b.locality,address:b.address,contact:b.contact,hours:b.hours,premium:b.premium,deliveryEnabled:b.delivery_enabled,deliveryFee:Number(b.delivery_fee),coverImage:b.cover_image,coverEmoji:b.cover_emoji,ownerId:b.owner_id,approval:b.approval||'approved',reviewNote:b.review_note||'',lat:b.lat,lng:b.lng,mapUrl:b.map_url||'',dailyLimit:b.daily_limit||1,theme:b.theme||'green',logoImage:b.logo_image||'',tagline:b.tagline||'',fssaiNo:b.fssai_no||'',gstNo:b.gst_no||'',drugNo:b.drug_no||'',sellerPhoto:b.seller_photo||'',certifiedUntil:b.certified_until||'',docsDeadline:b.docs_deadline||'',docs:docs.filter(d=>d.business_id===b.id).map(d=>({kind:d.kind,path:d.path})),items:items.filter(i=>i.business_id===b.id).map(toItem)})),
+    businesses:biz.map(b=>({id:b.id,ownerEmail:u&&b.owner_id===u.id?u.email:'',name:b.name,description:b.description,type:b.type,category:b.category,rating:Number(b.rating),reviewsCount:b.reviews_count,distance:b.distance,status:b.status,state:b.state,district:b.district,locality:b.locality,address:b.address,contact:b.contact,hours:b.hours,premium:b.premium,deliveryEnabled:b.delivery_enabled,deliveryFee:Number(b.delivery_fee),coverImage:b.cover_image,coverEmoji:b.cover_emoji,areas:b.areas||[],ownerId:b.owner_id,approval:b.approval||'approved',reviewNote:b.review_note||'',lat:b.lat,lng:b.lng,mapUrl:b.map_url||'',dailyLimit:b.daily_limit||1,theme:b.theme||'green',logoImage:b.logo_image||'',tagline:b.tagline||'',fssaiNo:b.fssai_no||'',gstNo:b.gst_no||'',drugNo:b.drug_no||'',sellerPhoto:b.seller_photo||'',certifiedUntil:b.certified_until||'',docsDeadline:b.docs_deadline||'',docs:docs.filter(d=>d.business_id===b.id).map(d=>({kind:d.kind,path:d.path})),items:items.filter(i=>i.business_id===b.id).map(toItem).map(i=>i.kind?{...i,docs:vdocsOf(i.id)}:i)})),
     reservations:orders.map(r=>({...common(r),code:codeOf[r.id]||'',items:r.items,subtotal:Number(r.subtotal),deliveryFee:Number(r.delivery_fee),total:Number(r.total),fulfillment:r.fulfillment,deliveryAddress:r.delivery_address,declineReason:r.decline_reason||''})),
-    bookings:bookings.map(r=>({...common(r),code:codeOf[r.id]||'',svcId:r.service_id,svcName:r.service_name,price:Number(r.price),duration:r.duration,date:r.date,time:r.time,address:r.address||'',declineReason:r.decline_reason||'',newDate:r.new_date||'',newTime:r.new_time||'',preference:r.preference||'',timeBySeller:!!r.time_by_seller})),
+    bookings:bookings.map(r=>({...common(r),code:codeOf[r.id]||'',svcId:r.service_id,svcName:r.service_name,price:Number(r.price),duration:r.duration,date:r.date,time:r.time,address:r.address||'',declineReason:r.decline_reason||'',newDate:r.new_date||'',newTime:r.new_time||'',preference:r.preference||'',timeBySeller:!!r.time_by_seller,startAt:r.start_at||'',unit:r.unit||'',rate:Number(r.rate||0),dropAddress:r.drop_address||''})),
     reviews:reviewMap,
     addresses,stockAlerts:alerts.map(a=>a.item_id),
     notifications:u?{[u.email]:notifs.map(n=>({id:n.id,title:n.title,message:n.message,link:n.link,read:n.read,timestamp:Date.parse(n.created_at)}))}:{},
@@ -438,7 +459,7 @@ async function load(){
 async function saveBiz(b,isNew){
   b.coverImage=await upload(b.coverImage);
   b.logoImage=await upload(b.logoImage)||'';
-  const row={name:b.name,description:b.description||'',type:b.type,category:b.category,distance:b.distance,status:b.status,state:b.state||'Odisha',district:b.district||'',locality:b.locality||'',address:b.address||'',contact:b.contact||'',hours:b.hours||'',delivery_enabled:!!b.deliveryEnabled,delivery_fee:b.deliveryFee||0,cover_image:b.coverImage,cover_emoji:b.coverEmoji||'🏪',lat:b.lat??null,lng:b.lng??null,map_url:b.mapUrl||null,daily_limit:b.dailyLimit||1,theme:b.theme||'green',logo_image:b.logoImage||null,tagline:b.tagline||null,fssai_no:b.fssaiNo||null,gst_no:b.gstNo||null,drug_no:b.drugNo||null};
+  const row={name:b.name,description:b.description||'',type:b.type,category:b.category,distance:b.distance,status:b.status,state:b.state||'Odisha',district:b.district||'',locality:b.locality||'',address:b.address||'',contact:b.contact||'',hours:b.hours||'',delivery_enabled:!!b.deliveryEnabled,delivery_fee:b.deliveryFee||0,cover_image:b.coverImage,cover_emoji:b.coverEmoji||'🏪',lat:b.lat??null,lng:b.lng??null,map_url:b.mapUrl||null,daily_limit:b.dailyLimit||1,areas:b.areas||[],theme:b.theme||'green',logo_image:b.logoImage||null,tagline:b.tagline||null,fssai_no:b.fssaiNo||null,gst_no:b.gstNo||null,drug_no:b.drugNo||null};
   if(isNew){ const u=await currentUser(); changed(await sb.from('businesses').insert({id:b.id,owner_id:u.id,...row}).select('id')); }
   else changed(await sb.from('businesses').update(row).eq('id',b.id).select('id'));
   await saveDocs(b);
@@ -477,8 +498,27 @@ async function saveItem(bizId,it,isNew){
   else changed(await sb.from('items').update(row).eq('id',it.id).select('id'));
 }
 
+async function saveVehicle(bizId,it,isNew){
+  const photos=[];
+  for(const p of it.photos||[])photos.push(await upload(p));
+  const row={name:it.name,price:it.price,description:it.desc||'',photos,kind:it.kind,unit:it.unit,quantity:it.quantity,buffer_min:it.bufferMin,reg_no:it.regNo};
+  if(isNew)changed(await sb.from('items').insert({id:it.id,business_id:bizId,...row}).select('id'));
+  else changed(await sb.from('items').update(row).eq('id',it.id).select('id'));
+  const u=await currentUser();
+  for(const [kind,f] of Object.entries(it.newDocs||{})){
+    const blob=typeof f==='string'?await (await fetch(f)).blob():f;
+    const ext=blob.type==='application/pdf'?'pdf':blob.type==='image/png'?'png':blob.type==='image/webp'?'webp':'jpg';
+    const path=`${u.id}/${crypto.randomUUID()}.${ext}`;
+    ok(await sb.storage.from('documents').upload(path,blob,{contentType:blob.type||'image/jpeg'}));
+    changed(await sb.from('vehicle_docs').upsert({item_id:it.id,kind,path,uploaded_at:new Date().toISOString()},{onConflict:'item_id,kind'}).select('id'));
+  }
+  it.newDocs=null;
+}
+
 window.api={
-  ready:true,load,saveBiz,saveItem,
+  ready:true,load,saveBiz,saveItem,saveVehicle,
+  moveSlots:async(item,start,minutes)=>ok(await sb.rpc('move_slots',{p_item:item,p_start:start,p_minutes:minutes})),
+  createMoveBooking:async(item,start,minutes,pickup,drop)=>ok(await sb.rpc('create_move_booking',{p_item:item,p_start:start,p_minutes:minutes,p_pickup:pickup,p_drop:drop})),
   signUp:async(email,password,data)=>ok(await sb.auth.signUp({email,password,options:{data,emailRedirectTo:redirect()}})),
   signIn:async(email,password)=>ok(await sb.auth.signInWithPassword({email,password})),
   sendPasswordReset:async(email)=>ok(await sb.auth.resetPasswordForEmail(email,{redirectTo:redirect()})),
@@ -668,6 +708,7 @@ function customerVisibleBusinesses(){
    const bd=String(b.district||'').trim().toLowerCase();
    const bl=String(b.locality||'').trim().toLowerCase();
    if((b.state||'Odisha')!==state)return false;
+   if(b.type==='move')return b.items.some(i=>i.checked)&&servesArea(b,district,locality);
    if(district && bd!==district)return false;
    if(locality && bl!==locality && !bl.includes(locality))return false;
    return true;
@@ -1496,6 +1537,10 @@ function renderOwnerReviews(myBiz){
 
 function friendlyCloudError(err){
   const c=(err&&err.code)||'',m=(err&&err.message)||'';
+  if(m.includes('NOT_AVAILABLE')&&!m.includes('SHOP_'))return'Not available, choose another time.';
+  if(m.includes('ADDRESS_REQUIRED'))return'Enter the pickup point or work site.';
+  if(m.includes('TOO_FAR'))return'Choose a date within 6 months.';
+  if(m.includes('BAD_DURATION'))return'Choose 1 hour to 30 days.';
   if(m.includes('SAME_SLOT'))return'That is already the booked date.';
   if(m.includes('DAY_FULL'))return'That day is fully booked. Pick another date.';
   if(m.includes('ALREADY_ASKED'))return'You have already asked for this service that day.';
@@ -1636,6 +1681,7 @@ async function loadFullDays(d){
   if(st.cBookingDraft===d)render();
 }
 function bookService(bizId,itemId){
+  if(getBiz(bizId)?.type==='move'){bookVehicle(bizId,itemId);return;}
   if(!requireCustomerLogin())return;
   if(getBiz(bizId)?.status!=='Open'){toast('This provider is closed right now','warning');return;}
   const tmr=new Date();tmr.setDate(tmr.getDate()+1);
@@ -1733,7 +1779,7 @@ function billHtml(orderId,orderType){
   const shop=getBiz(r.bizId)||{};
   const n=v=>Number(v||0).toLocaleString('en-IN',{maximumFractionDigits:2});
   const row=(a,b,cls='')=>`<div class="row ${cls}"><span>${a}</span><span>${b}</span></div>`;
-  const items=isOrder?r.items:[{name:r.svcName,qty:1,price:r.price}];
+  const items=isOrder?r.items:[{name:r.svcName+(r.unit==='km'?' (₹'+r.rate+' per km)':''),qty:1,price:r.price}];
   const addr=isOrder?(r.fulfillment==='delivery'?r.deliveryAddress?.address:''):r.address;
   const phone=(isOrder&&r.deliveryAddress?.phone)||r.customerPhone;
   return`<div class="bill">
@@ -1783,6 +1829,7 @@ function createBiz(){
   if(badLink(nb))return;
   if(badLimit(nb))return;
   if(badDocs(nb,true))return;
+  if(nb.type==='move'&&!(nb.areas||[]).length){toast('Choose the areas you operate in','error');return;}
   if(nb.category==='__new__'){
     const nc=nb.newCategory.trim();
     if(!nc){toast('Enter a category name','error');return;}
@@ -1797,7 +1844,7 @@ function createBiz(){
     deliveryEnabled:nb.type==='products'?nb.delivery:false,
     deliveryFee:parseFloat(nb.deliveryFee)||0,
     coverImage:nb.image||null,
-    coverEmoji:nb.type==='products'?'🛍️':'🛠️',
+    coverEmoji:nb.type==='products'?'🛍️':nb.type==='move'?'🚚':'🛠️',areas:nb.areas||[],
     lat:nb.lat??null,lng:nb.lng??null,mapUrl:nb.mapUrl||'',dailyLimit:Number(nb.dailyLimit||1),
     theme:nb.theme||'green',logoImage:nb.logo||'',tagline:nb.tagline,fssaiNo:nb.fssaiNo,gstNo:nb.gstNo,drugNo:nb.drugNo,showPhoto:!!nb.showPhoto,newDocs:nb.newDocs,docs:[],
     approval:'pending',items:[]
@@ -1873,6 +1920,7 @@ function saveEditBiz(){
   if(badLink(eb))return;
   if(badLimit(eb))return;
   if(badDocs(eb,false))return;
+  if(eb.type==='move'&&!(eb.areas||[]).length){toast('Choose the areas you operate in','error');return;}
   if(eb.category==='__new__'){
     const nc=(eb.newCategory||'').trim();
     if(!nc){toast('Enter a category name','error');return;}
@@ -1885,7 +1933,7 @@ function saveEditBiz(){
     deliveryEnabled:eb.type==='products'?eb.delivery:false,
     deliveryFee:parseFloat(eb.deliveryFee)||0,
     lat:eb.lat??null,lng:eb.lng??null,mapUrl:eb.mapUrl||'',dailyLimit:Number(eb.dailyLimit||1),
-    theme:eb.theme,tagline:eb.tagline,fssaiNo:eb.fssaiNo,gstNo:eb.gstNo,drugNo:eb.drugNo,showPhoto:!!eb.showPhoto,newDocs:eb.newDocs
+    theme:eb.theme,areas:eb.areas||[],tagline:eb.tagline,fssaiNo:eb.fssaiNo,gstNo:eb.gstNo,drugNo:eb.drugNo,showPhoto:!!eb.showPhoto,newDocs:eb.newDocs
   });
   if(eb.logo!==undefined)ob.logoImage=eb.logo;
   if(eb.image!==undefined)ob.coverImage=eb.image;
@@ -1914,7 +1962,7 @@ function updateCover(bizId,dataUrl){
 
 function openEditBiz(){
   const ob=activeBiz();if(!ob)return;
-  st.editBus={name:ob.name,desc:ob.description,type:ob.type,category:ob.category,address:ob.address,state:ob.state||'Odisha',district:ob.district||'',locality:ob.locality||'',phone:ob.contact,hours:ob.hours,status:ob.status,delivery:!!ob.deliveryEnabled,deliveryFee:String(ob.deliveryFee||40),image:undefined,newCategory:'',lat:ob.lat??null,lng:ob.lng??null,mapUrl:ob.mapUrl||'',dailyLimit:String(ob.dailyLimit||1),theme:ob.theme||'green',tagline:ob.tagline||'',fssaiNo:ob.fssaiNo||'',gstNo:ob.gstNo||'',drugNo:ob.drugNo||'',showPhoto:!!ob.sellerPhoto};
+  st.editBus={areas:[...(ob.areas||[])],name:ob.name,desc:ob.description,type:ob.type,category:ob.category,address:ob.address,state:ob.state||'Odisha',district:ob.district||'',locality:ob.locality||'',phone:ob.contact,hours:ob.hours,status:ob.status,delivery:!!ob.deliveryEnabled,deliveryFee:String(ob.deliveryFee||40),image:undefined,newCategory:'',lat:ob.lat??null,lng:ob.lng??null,mapUrl:ob.mapUrl||'',dailyLimit:String(ob.dailyLimit||1),theme:ob.theme||'green',tagline:ob.tagline||'',fssaiNo:ob.fssaiNo||'',gstNo:ob.gstNo||'',drugNo:ob.drugNo||'',showPhoto:!!ob.sellerPhoto};
   st.oShowEditBiz=true;render();
 }
 
@@ -2179,6 +2227,7 @@ function toggleItemFav(bizId,id){
 function tileQty(bizId,id,delta,max){if(requireCustomerLogin())qtyChange(bizId,id,delta,max);}
 // Compact two-per-row tile for a product or service.
 function itemTile(b,item,showShop){
+  if(b.type==='move')return vehicleTile(b,item);
   const product=b.type==='products';
   const qty=cSession()?.cart?.[b.id]?.[item.id]||0;
   const reviews=db.reviews[item.id]||[];
@@ -2313,6 +2362,7 @@ function renderCustomer(){
   if(st.cTab==='profile')return renderCustProfile();
   if(st.cType==='products')return renderProductsBrowse();
   if(st.cType==='services')return renderServicesBrowse();
+  if(st.cType==='move')return renderMove();
   return renderHome();
 }
 
@@ -2334,7 +2384,7 @@ const HI={
   pin:hi('<path fill="currentColor" stroke="none" d="M12 2a8 8 0 0 0-8 8c0 6 8 12 8 12s8-6 8-12a8 8 0 0 0-8-8Zm0 11a3 3 0 1 1 0-6 3 3 0 0 1 0 6Z"/>'),
   star:hi('<path fill="currentColor" d="m12 2.500 2.9 6 6.6.9-4.8 4.600 1.200 6.500-5.900-3.200-5.900 3.200 1.200-6.500-4.8-4.600 6.600-.9Z"/>'),
 };
-const QUICK=[['food','Food &<br>Restaurants','products','Food'],['health','Healthcare','products','Pharmacy'],['house','Home<br>Services','services','Home Services'],['car','Vehicles','services','Automotive'],['cap','Tutoring','services','Education'],['lotus','Beauty &<br>Wellness','services','Beauty']];
+const QUICK=[['food','Food &<br>Restaurants','products','Food'],['health','Healthcare','products','Pharmacy'],['house','Home<br>Services','services','Home Services'],['car','Vehicles','move',null],['cap','Tutoring','services','Education'],['lotus','Beauty &<br>Wellness','services','Beauty']];
 function openHomeCat(type,cat){st.cType=type;st.cCategory=cat;render();window.scrollTo(0,0);}
 function registerShop(){
   if(cSession()){
@@ -2366,6 +2416,7 @@ function renderHome(){
       ${big('products','Products','Find and buy from<br>local businesses.',HI.cart,'<img class="bags" src="home-bags.png" alt="">')}
       ${big('services','Services','Find people who<br>can get things done.',HI.wrench,'<img class="tech" src="home-tech.png" alt="">')}
     </div>
+    <button class="h-move" onclick="openHomeCat('move',null)">${kindIcon('Truck')}<span><b>MOVE</b><small>Hire autos, taxis, trucks and JCBs</small></span>${HI.arrow}</button>
     <div class="h-head"><h3>Quick Access</h3><button onclick="st.showAllCats=!st.showAllCats;render()">${st.showAllCats?'Show Less':'See All'} ${HI.arrow}</button></div>
     <div class="h-quick">${QUICK.map(([ic,label,t,c])=>`<button class="h-q" onclick="openHomeCat('${t}','${c}')">${HI[ic]}<span>${label}</span></button>`).join('')}${extra}</div>
     <div class="h-head"><h3>Popular Near You</h3>${popular.length>3?`<button onclick="st.showAllShops=!st.showAllShops;render()">${st.showAllShops?'Show Less':'See All'} ${HI.arrow}</button>`:''}</div>
@@ -2395,6 +2446,197 @@ const CAT_ICONS=[
 ];
 // The emoji some category names carry is replaced by the drawn icon.
 const catLabel=c=>c.replace(/[\p{Extended_Pictographic}\uFE0F]/gu,'').trim()||c;
+/* ── MOVE: vehicle hire ── */
+const MOVE_KINDS=[
+  ['Auto','<path d="M4 17v-6l3-6h7l3 6h2v6h-2M4 17h2M10 17h4M4 11h13"/><circle cx="8" cy="17" r="2"/><circle cx="16" cy="17" r="2"/>'],
+  ['Taxi & Car','<path d="M3 17v-5l2-1 2-5h10l2 5 2 1v5h-2M3 17h2M9 17h6M7 11h10M10 6V3h4v3"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/>'],
+  ['SUV','<path d="M2 17v-6l2-5h11l3 5 4 1v5h-2M2 17h3M9 17h6M4 11h14M10 6v5"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/>'],
+  ['Pickup & Tempo','<path d="M2 17V7h10v10M12 10h5l4 4v3h-2M2 17h3M9 17h6"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/>'],
+  ['Truck','<path d="M1 16V5h13v11M14 9h5l4 4v3h-2M1 16h3M8 16h8"/><circle cx="6" cy="17" r="2"/><circle cx="18" cy="17" r="2"/>'],
+  ['Tractor','<circle cx="7" cy="15" r="5"/><circle cx="18.5" cy="17.500" r="2.500"/><path d="M12 15h4M5 10V5h7l2 6h6v4M17 11V7"/>'],
+  ['JCB & Machines','<path d="M3 19h11M4 15h9v-5H8L7 6H4ZM13 12l4-7 4 5-2 6h-4l2-5"/><circle cx="5.500" cy="19" r="1.800"/><circle cx="11.500" cy="19" r="1.800"/>'],
+  ['Other','<circle cx="5" cy="12" r="1.500"/><circle cx="12" cy="12" r="1.500"/><circle cx="19" cy="12" r="1.500"/>'],
+];
+const UNITS={hour:'hour',day:'day',trip:'trip',km:'km'};
+const DOC_KINDS=[['rc','Registration certificate (commercial) *'],['insurance','Insurance *'],['permit','Permit (if your vehicle needs one)'],['licence','Driver licence *']];
+const kindIcon=k=>hi((MOVE_KINDS.find(x=>x[0]===k)||MOVE_KINDS[7])[1]);
+const vehicleRate=i=>`₹${i.price} / ${UNITS[i.unit]||'trip'}`;
+const bookingMoney=k=>k.unit==='km'?`₹${k.rate} / km`:`₹${k.price}`;
+const liveVehicles=b=>b.items.filter(i=>i.checked);
+// Areas are "District" (the whole district) or "District/Town".
+function servesArea(b,district,locality){
+  const list=b.areas&&b.areas.length?b.areas:[[b.district,b.locality].filter(Boolean).join('/')];
+  const d=district.toLowerCase(),l=locality.toLowerCase();
+  return !d||list.some(a=>{const[x,y]=a.toLowerCase().split('/');return x===d&&(!y||!l||y===l);});
+}
+const areaLabel=a=>{const[d,t]=a.split('/');return t||'All of '+d;};
+const vehicleCount=i=>`${i.quantity} vehicle${i.quantity>1?'s':''}`;
+
+function renderMove(){
+  const shops=customerVisibleBusinesses().filter(b=>b.type==='move');
+  const rows=shops.flatMap(b=>liveVehicles(b).map(i=>[b,i])).filter(([,i])=>!st.cCategory||i.kind===st.cCategory);
+  const place=esc(st.locationLocality||st.locationDistrict||'your area');
+  return`<div class="catpage">
+    <button class="cat-back" onclick="${st.cCategory?'st.cCategory=null':'st.cType=null'};render()">${I.back}<b>${st.cCategory?esc(st.cCategory):'MOVE'}</b></button>
+    ${st.cCategory?'':`<div class="cat-hero"><div><b>Hire a vehicle near you</b><span>For people, goods and work sites</span></div>${kindIcon('Truck')}</div>
+    <div class="cat-grid">${MOVE_KINDS.map(([k])=>{const n=shops.reduce((t,b)=>t+liveVehicles(b).filter(i=>i.kind===k).length,0);return`<button class="cat-box" onclick="st.cCategory='${k}';render()">${kindIcon(k)}<b>${esc(k)}</b><span>${n?n+' listed':'Coming soon'}</span></button>`;}).join('')}</div>
+    <h3 class="move-h">Available near you</h3>`}
+    ${rows.length?rows.map(([b,i])=>`<div class="move-row" onclick="st.cBizId='${b.id}';render()">
+      <div class="pic">${i.photos&&i.photos[0]?`<img src="${esc(i.photos[0])}" alt="">`:kindIcon(i.kind)}</div>
+      <div class="mid"><b>${esc(b.name)}</b><span>${esc(i.name)} · ${vehicleCount(i)}</span>
+        <div><em>${vehicleRate(i)}</em><small>★ ${b.reviewsCount?b.rating.toFixed(1)+' ('+b.reviewsCount+')':'New'}</small>
+        <button onclick="event.stopPropagation();bookVehicle('${b.id}','${i.id}')">Book</button></div></div>
+    </div>`).join(''):`<div class="h-none">No vehicles in ${place} yet.</div>`}
+  </div>`;
+}
+
+function vehicleTile(b,i){
+  const photo=i.photos&&i.photos[0];
+  return`<div class="tile" onclick="openItemDetail('${b.id}','${i.id}')">
+    <div class="tile-img">${photo?`<img src="${esc(photo)}" alt="">`:kindIcon(i.kind)}</div>
+    <div class="tile-body"><h4>${esc(i.name)}</h4><div class="tile-price"><b>₹${i.price}</b> <span style="font-size:10px;">/ ${UNITS[i.unit]}</span></div>
+      <p>${esc(i.kind)} · ${vehicleCount(i)}</p>
+      <div class="tile-act" onclick="event.stopPropagation()"><button class="tile-btn" onclick="bookVehicle('${b.id}','${i.id}')">Book</button></div></div>
+  </div>`;
+}
+
+// ── Booking a vehicle ──
+function bookVehicle(bizId,itemId){
+  if(!requireCustomerLogin())return;
+  const b=getBiz(bizId),i=b?.items.find(x=>x.id===itemId);if(!i)return;
+  if(b.status!=='Open'){toast('This owner is closed right now','warning');return;}
+  const tmr=new Date();tmr.setDate(tmr.getDate()+1);
+  const last=db.bookings.filter(k=>k.customerEmail===cSession()?.user.email&&k.address).sort((a,z)=>z.timestamp-a.timestamp)[0];
+  st.cMove={bizId,itemId,byDay:i.unit==='day',date:localDate(tmr),time:'10:00',len:i.unit==='day'?'1':'4',pickup:last?.address||'',drop:'',slots:null,busy:false};
+  render();checkSlots();
+}
+const moveMinutes=d=>{const n=Number(d.len);return Number.isInteger(n)&&n>=1&&n<=(d.byDay?30:24)?n*(d.byDay?1440:60):0;};
+const moveStart=d=>d.date&&d.time?`${d.date}T${d.time}:00`:'';
+async function checkSlots(){
+  const d=st.cMove;if(!d)return;
+  const start=moveStart(d),mins=moveMinutes(d),key=start+'/'+mins;
+  d.key=key;d.slots=null;
+  if(!start||!mins){render();return;}
+  try{const r=await window.api.moveSlots(d.itemId,start,mins);if(st.cMove===d&&d.key===key){d.slots=r;render();}}
+  catch(e){console.warn(e);}
+}
+function setMove(key,value){st.cMove[key]=value;render();checkSlots();}
+function pickTime(t){setMove('time',slotValue(t));}
+async function confirmVehicle(){
+  const d=st.cMove;if(!d||d.busy)return;
+  const mins=moveMinutes(d);
+  if(!d.date||!d.time){toast('Choose the date and start time','error');return;}
+  if(!mins){toast(d.byDay?'Enter 1 to 30 days':'Enter 1 to 24 hours','error');return;}
+  if(!d.pickup.trim()){toast('Enter the pickup point or work site','error');return;}
+  d.busy=true;
+  const done=await cloud(()=>window.api.createMoveBooking(d.itemId,moveStart(d),mins,d.pickup.trim(),d.drop.trim()||null));
+  d.busy=false;
+  if(!done){checkSlots();return;}
+  st.cMove=null;st.cTab='orders';st.ordersTab='services';st.cBizId=null;st.cItemDetail=null;
+  toast('Request sent. The owner will accept it.');render();
+}
+function moveSheet(){
+  const d=st.cMove,b=getBiz(d.bizId),i=b?.items.find(x=>x.id===d.itemId);if(!i)return'';
+  const s=d.slots,free=!s||s.free,mins=moveMinutes(d);
+  const total=i.unit==='hour'?i.price*mins/60:i.unit==='day'?i.price*mins/1440:i.price;
+  return`<div class="overlay bottom"><div class="drawer-box">
+    <div class="modal-head"><h3>${esc(i.name)}</h3><button class="x-btn" onclick="st.cMove=null;render()">${I.x}</button></div>
+    <p class="small-muted" style="margin:-6px 0 12px;">${esc(b.name)} · ${vehicleRate(i)} · ${vehicleCount(i)}</p>
+    <div class="grid2" style="margin-bottom:12px;">
+      <div><label class="flbl">Date</label><input type="date" class="form-input" data-f="mv-date" min="${localDate(new Date())}" value="${d.date}" onchange="setMove('date',this.value)"></div>
+      <div><label class="flbl">Start time</label><input type="time" class="form-input" data-f="mv-time" value="${d.time}" onchange="setMove('time',this.value)"></div>
+    </div>
+    <div class="field"><label class="flbl">${d.byDay?'For how many days':'For how many hours'}</label><input type="number" min="1" max="${d.byDay?30:24}" class="form-input" data-f="mv-len" value="${esc(d.len)}" onchange="setMove('len',this.value)"></div>
+    <div class="field"><label class="flbl">Pickup point or work site *</label><textarea class="form-input" data-f="mv-pickup" rows="2" maxlength="400" oninput="st.cMove.pickup=this.value">${esc(d.pickup)}</textarea></div>
+    <div class="field"><label class="flbl">Drop (optional)</label><input class="form-input" data-f="mv-drop" maxlength="400" value="${esc(d.drop)}" oninput="st.cMove.drop=this.value"></div>
+    ${!free?`<div class="move-full"><b>Not available, choose another time</b><span>Booked that day: ${s.busy.map(x=>esc(x.from+' to '+x.to)).join(', ')||'all vehicles are out'}</span></div>
+      ${s.times.length?`<p class="small-muted" style="margin:10px 0 6px;">Free start times that day</p><div class="move-times">${s.times.map(t=>`<button onclick="pickTime('${t}')">${t.replace(/^0/,'')}</button>`).join('')}</div>`:''}`
+    :`${i.unit!=='km'&&mins?`<div class="move-total"><span>Estimated total</span><b>₹${Math.round(total)}</b></div>`:''}
+      <button class="btn-green" style="width:100%;" ${d.busy?'disabled':''} onclick="confirmVehicle()">Send request</button>
+      <p class="small-muted" style="margin:8px 0 0;">Pay the owner directly. Booked only after the owner accepts.</p>`}
+  </div></div>`;
+}
+
+// ── Owner: areas and vehicles ──
+function areaPicker(key){
+  const f=st[key],state=f.state||'Odisha',d=f.areaDistrict||f.district||'';
+  const towns=state==='Odisha'?ODISHA_LOCALITIES[d]||[]:[];
+  const has=a=>(f.areas||[]).includes(a);
+  const chip=(a,label)=>`<button type="button" class="move-chip ${has(a)?'on':''}" aria-pressed="${has(a)}" onclick="toggleArea('${key}',this.dataset.a)" data-a="${esc(a)}">${esc(label)}</button>`;
+  return`<div class="panel" style="padding:12px;margin-bottom:14px;">
+    <div class="panel-title">Areas you operate in *</div>
+    <select class="form-input" onchange="st.${key}.areaDistrict=this.value;render()"><option value="">Select district</option>${districtOptions(state,d)}</select>
+    ${d?`<div class="move-chips">${chip(d,'Whole district')}${towns.map(t=>chip(d+'/'+t,t)).join('')}</div>`:''}
+    <p class="small-muted" style="margin:6px 0 0;">Selected: ${(f.areas||[]).map(a=>esc(areaLabel(a))).join(', ')||'none'}</p>
+  </div>`;
+}
+function toggleArea(key,a){
+  const f=st[key],d=a.split('/')[0];let list=f.areas||[];
+  if(list.includes(a))list=list.filter(x=>x!==a);
+  else list=[...list.filter(x=>a===d?x.split('/')[0]!==d:x!==d),a];
+  f.areas=list;render();
+}
+function openVehicle(itemId){
+  const ob=activeBiz();if(!ob)return;const i=ob.items.find(x=>x.id===itemId);
+  st.veh=i?{editId:i.id,kind:i.kind,name:i.name,price:String(i.price),unit:i.unit,quantity:String(i.quantity),regNo:i.regNo||'',buffer:String(i.bufferMin||0),desc:i.desc||'',photos:[...(i.photos||[])],docs:i.docs||[],newDocs:{}}
+    :{editId:null,kind:'Auto',name:'',price:'',unit:'trip',quantity:'1',regNo:'',buffer:'0',desc:'',photos:[],docs:[],newDocs:{}};
+  render();
+}
+function vehiclePhoto(files){
+  const v=st.veh,queue=Array.from(files).slice(0,MAX_PHOTOS-v.photos.length);let n=0;
+  const next=()=>{if(n<queue.length)readFileSquare(queue[n++],600,u=>{v.photos.push(u);render();next();});};next();
+}
+function vehicleDoc(kind,file){
+  if(!file)return;const done=v=>{st.veh.newDocs[kind]=v;render();};
+  if(file.type==='application/pdf'){if(file.size>5*1024*1024){toast('The file must be under 5 MB','error');return;}done(file);return;}
+  readAndCrop(file,'original',done);
+}
+function saveVehicle(){
+  const v=st.veh,ob=activeBiz();if(!v||!ob)return;
+  const price=Number(v.price),qty=Number(v.quantity);
+  if(!v.name.trim()||!(price>0)){toast('Enter the model and price','error');return;}
+  if(!Number.isInteger(qty)||qty<1||qty>100){toast('Number of vehicles must be 1 to 100','error');return;}
+  if(!v.regNo.trim()){toast('Enter the registration number','error');return;}
+  const missing=DOC_KINDS.find(([k])=>k!=='permit'&&!v.newDocs[k]&&!v.docs.some(x=>x.kind===k));
+  if(missing){toast('Upload: '+missing[1].replace(' *',''),'error');return;}
+  const old=ob.items.find(x=>x.id===v.editId);
+  const item={id:v.editId||uid(),name:v.name.trim(),price,kind:v.kind,unit:v.unit,quantity:qty,regNo:v.regNo.trim(),bufferMin:Number(v.buffer),desc:v.desc.trim(),photos:v.photos,image:v.photos[0]||'🚚',docs:v.docs,newDocs:v.newDocs};
+  item.checked=!!old?.checked&&!Object.keys(v.newDocs).length&&old.kind===item.kind&&old.regNo===item.regNo&&qty<=old.quantity;
+  ob.items=old?ob.items.map(x=>x.id===item.id?item:x):[...ob.items,item];
+  st.veh=null;toast(item.checked?'Vehicle updated':'Saved. SORTED will check the papers.');render();
+  cloud(()=>window.api.saveVehicle(ob.id,item,!old));
+}
+function vehicleSheet(){
+  const v=st.veh;
+  const field=(k,label,type='text',max=80)=>`<div class="field"><label class="flbl">${label}</label><input class="form-input" type="${type}" data-f="veh-${k}" maxlength="${max}" value="${esc(v[k])}" oninput="st.veh.${k}=this.value"></div>`;
+  const pick=(k,label,list)=>`<div class="field"><label class="flbl">${label}</label><select class="form-input" data-f="veh-${k}" onchange="st.veh.${k}=this.value">${list.map(([a,b])=>`<option value="${esc(a)}" ${v[k]===a?'selected':''}>${esc(b)}</option>`).join('')}</select></div>`;
+  return`<div class="overlay center"><div class="modal-box">
+    <div class="modal-head"><h3>${v.editId?'Edit':'Add'} vehicle</h3><button class="x-btn" onclick="st.veh=null;render()">${I.x}</button></div>
+    ${pick('kind','Type',MOVE_KINDS.map(([k])=>[k,k]))}
+    ${field('name','Make and model *')}
+    <div class="grid2">${field('price','Price (₹) *','number',9)}${pick('unit','Per',[['trip','Trip'],['km','Km'],['hour','Hour'],['day','Day']])}</div>
+    <div class="grid2">${field('quantity','Identical vehicles','number',3)}${pick('buffer','Gap between jobs',[['0','None'],['30','30 minutes'],['60','1 hour'],['120','2 hours']])}</div>
+    ${field('regNo','Registration number(s) *','text',400)}
+    <div class="field"><label class="flbl">Photos</label><div class="photo-grid">${v.photos.map((p,n)=>`<div class="photo-slot"><img src="${esc(p)}"><div class="del-photo" onclick="st.veh.photos.splice(${n},1);render()">${I.x}</div></div>`).join('')}${v.photos.length<MAX_PHOTOS?`<label class="photo-add-btn"><span>${I.plus}</span><span>Add</span><input type="file" accept="image/*" multiple onchange="vehiclePhoto(this.files)"></label>`:''}</div></div>
+    <div class="field"><label class="flbl">Description</label><textarea class="form-input" rows="2" data-f="veh-desc" maxlength="400" oninput="st.veh.desc=this.value">${esc(v.desc)}</textarea></div>
+    <div class="panel" style="padding:12px;margin-bottom:14px;"><div class="panel-title">Vehicle papers</div>
+      ${DOC_KINDS.map(([k,label])=>`<p class="flbl" style="margin:8px 0 0;font-size:11px;">${label}</p><label class="btn-ghost" style="display:block;text-align:center;margin-top:6px;cursor:pointer;">${v.newDocs[k]?'Selected ✓':v.docs.some(x=>x.kind===k)?'Uploaded ✓':'Upload photo or PDF'}<input type="file" class="hide" data-doc="${k}" accept="image/*,application/pdf" onchange="vehicleDoc('${k}',this.files[0])"></label>`).join('')}
+      <p class="small-muted" style="margin:8px 0 0;">Only commercially registered vehicles are approved. Only SORTED's admin sees these papers. With several vehicles, put all their papers in one PDF.</p></div>
+    <button class="btn-green" style="width:100%;" onclick="saveVehicle()">Save vehicle</button>
+  </div></div>`;
+}
+function ownerVehicles(ob){
+  return`<div class="panel" style="margin-bottom:0;">
+    <div class="panel-title"><span>Vehicles — ${esc(ob.name)}</span><button onclick="openVehicle()" style="font-size:11px;font-weight:700;color:var(--accent);display:flex;align-items:center;gap:3px;">${I.plus} Add</button></div>
+    ${ob.items.length?ob.items.map(i=>`<div class="catalog-row">
+      <div style="min-width:0;"><p style="font-weight:800;color:var(--text);margin:0;">${esc(i.name)}</p>
+        <span class="small-muted">${esc(i.kind)} · ${vehicleRate(i)} · ${vehicleCount(i)}</span><br>
+        <span class="small-muted" style="font-weight:800;color:${i.checked?'var(--accent)':i.checkNote?'var(--rose)':'var(--amber)'};">${i.checked?'Approved':i.checkNote?'Not approved: '+esc(i.checkNote):'Waiting for SORTED to check'}</span></div>
+      <div style="display:flex;gap:10px;"><button aria-label="Edit vehicle" onclick="openVehicle('${i.id}')" style="padding:5px;color:var(--soft);">${I.edit}</button><button aria-label="Delete vehicle" onclick="if(window.confirm('Delete this vehicle?'))delItem('${i.id}')" style="padding:5px;color:var(--rose);">${I.trash}</button></div>
+    </div>`).join(''):`<div class="empty-state" style="padding:24px;">No vehicles yet. Tap Add.</div>`}
+  </div>`;
+}
+
 function renderCategoryGrid(type){
   const products=type==='products';
   const mine=customerVisibleBusinesses().filter(b=>b.type===type);
@@ -2469,7 +2711,7 @@ async function shareBusiness(bizId){
   const b=getBiz(bizId);
   if(!b){toast('Business page is unavailable.','warning');return;}
   const url=getBusinessShareUrl(bizId);
-  const line=`${b.type==='services'?'Book':'Order'} online on SORTED:`;
+  const line=`${b.type==='products'?'Order':'Book'} online on SORTED:`;
   const file=_coverFiles[b.coverImage];
   try{
     if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
@@ -2525,8 +2767,9 @@ function renderBizProfile(){
             ${b.description?`<p>${esc(b.description)}</p>`:''}
           </div>
         </div>
-        <p class="sc-line"><b style="color:${b.status==='Open'?'var(--accent)':'#f43f5e'};">● ${esc(b.status)}</b>${[b.hours,b.type==='products'?(b.deliveryEnabled?'Delivery +₹'+b.deliveryFee:'Self-pickup'):''].filter(Boolean).map(x=>' · '+esc(x)).join('')}</p>
+        <p class="sc-line"><b style="color:${b.status==='Open'?'var(--accent)':'#f43f5e'};">● ${esc(b.status)}</b>${[b.hours,b.type==='products'?(b.deliveryEnabled?'Delivery +₹'+b.deliveryFee:'Self-pickup'):b.type==='move'?'With driver':''].filter(Boolean).map(x=>' · '+esc(x)).join('')}</p>
         ${(b.gstNo||b.fssaiNo||b.drugNo)?`<p class="sc-docs">${[[/^\d{2}[A-Z]{5}\d{4}[A-Z0-9]{3}$/.test(b.gstNo||'')?'GSTIN':'Reg. no.',b.gstNo],['FSSAI',b.fssaiNo],['Drug licence',b.drugNo]].filter(x=>x[1]).map(x=>`<span>${x[0]} ${esc(x[1])}</span>`).join(' · ')}</p>`:''}
+        ${b.type==='move'&&b.areas.length?`<p class="sc-docs">Serves: ${b.areas.map(a=>esc(areaLabel(a))).join(', ')}</p>`:''}
         <div class="shop-address">
           ${way?`<a class="where" href="${esc(way)}" target="_blank" rel="noopener">${I.pin}<span>${esc(place)} ›</span></a>`:`<div class="where">${I.pin}<span>${esc(place)}</span></div>`}
           ${d?round('tel:+'+d,'Call','call')+round('https://wa.me/'+d,'WhatsApp','chat'):''}
@@ -2536,8 +2779,8 @@ function renderBizProfile(){
       ${b.sellerPhoto?`<div style="display:flex;align-items:center;gap:8px;margin-top:8px;"><img src="${esc(b.sellerPhoto)}" alt="Seller" style="width:40px;height:40px;border-radius:50%;object-fit:cover;"><span class="small-muted">Meet the seller</span></div>`:''}
     </div>
     <div class="section">
-      <div class="section-title" style="margin-top:0;">${b.type==='products'?'Products':'Services'}</div>
-      <div class="tile-grid">${b.items.length?b.items.map(item=>itemTile(b,item)).join(''):`<div class="empty-state" style="padding:30px;grid-column:span 2;font-size:11px;">No ${b.type} listed yet.</div>`}${b.items.length%2?`<div class="tagline-tile">🎁<span>${esc(b.tagline||'Thanks for shopping local')}</span></div>`:''}</div>
+      <div class="section-title" style="margin-top:0;">${b.type==='products'?'Products':b.type==='move'?'Vehicles':'Services'}</div>
+      <div class="tile-grid">${b.items.length?b.items.map(item=>itemTile(b,item)).join(''):`<div class="empty-state" style="padding:30px;grid-column:span 2;font-size:11px;">No ${b.type==='move'?'vehicles':b.type} listed yet.</div>`}${b.items.length%2?`<div class="tagline-tile">🎁<span>${esc(b.tagline||'Thanks for shopping local')}</span></div>`:''}</div>
     </div>
     ${b.type==='products'&&Object.keys(busCart).length>0?`
     <div class="sticky-cart">
@@ -2598,11 +2841,11 @@ function renderItemDetail(){
     <div class="section">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:6px;">
         <h2 style="font-size:18px;font-weight:900;color:var(--strong);margin:0;">${esc(item.name)}</h2>
-        <span style="font-size:16px;font-weight:900;color:var(--accent);flex-shrink:0;">${priceHtml(item)}</span>
+        <span style="font-size:16px;font-weight:900;color:var(--accent);flex-shrink:0;">${b.type==='move'?vehicleRate(item):priceHtml(item)}</span>
       </div>
       <p style="font-size:11px;color:var(--muted2);margin:0 0 10px;">at <strong style="color:var(--soft);">${esc(b.name)}</strong></p>
       ${avgRating!==null?`<div style="display:flex;align-items:center;gap:6px;margin-bottom:10px;">${starsHtml(Math.round(avgRating))}<span style="font-size:11px;font-weight:700;color:var(--soft);">${avgRating.toFixed(1)} (${reviews.length} review${reviews.length>1?'s':''})</span></div>`:''}
-      <div class="dur-pill" style="display:inline-block;margin-bottom:10px;">${isProduct?`Stock: ${item.stock}`:esc(item.duration||'45 mins')}</div>
+      <div class="dur-pill" style="display:inline-block;margin-bottom:10px;">${isProduct?`Stock: ${item.stock}`:b.type==='move'?esc(item.kind)+' · '+vehicleCount(item):esc(item.duration||'45 mins')}</div>
       <div class="panel">
         <div class="panel-title" style="margin-bottom:6px;">Description</div>
         <p style="font-size:12px;color:var(--soft);line-height:1.6;margin:0;font-weight:500;">${esc(item.desc||'No description provided.')}</p>
@@ -2620,7 +2863,7 @@ function renderItemDetail(){
           <button class="btn-green" style="width:100%;margin-top:12px;display:flex;align-items:center;justify-content:center;gap:6px;" onclick="st.cItemDetail=null;st.cBizId=null;st.cTab='cart';render()">${I.bag} View Cart</button>`:''}
         </div>`:`<div class="empty-state" style="padding:14px;">Log in to add to cart.</div>`}
       `:`
-        ${s?`<button class="btn-green" style="width:100%;margin-bottom:16px;" onclick="bookService('${b.id}','${item.id}')">Book This Service</button>`:`<div class="empty-state" style="padding:14px;">Log in to book.</div>`}
+        ${s?`<button class="btn-green" style="width:100%;margin-bottom:16px;" onclick="bookService('${b.id}','${item.id}')">${b.type==='move'?'Book this vehicle':'Book This Service'}</button>`:`<div class="empty-state" style="padding:14px;">Log in to book.</div>`}
       `}
       <div style="display:flex;justify-content:space-between;align-items:center;margin:18px 0 10px;">
         <div class="section-title" style="margin:0;">Reviews</div>
@@ -2756,7 +2999,7 @@ function renderOrders(){
     }).join('')}`:`
     ${!myBook.length?`<div class="empty-state" style="padding:24px;">No bookings yet.</div>`:''}
     ${myBook.map(bk=>`<div class="order-card ${st.cOpen[bk.id]?'expanded':''}" data-order="${bk.id}">
-      <div class="top" style="cursor:pointer;" onclick="toggleMyOrder('${bk.id}')"><div><h4 style="font-size:12px;font-weight:800;color:var(--strong);margin:0;">${esc(bk.bizName)}</h4><p style="font-size:11px;font-weight:700;color:var(--soft);margin:2px 0 0;">${esc(bk.svcName)}</p><span class="small-muted">${esc(whenText(bk))} · ₹${bk.price} ${st.cOpen[bk.id]?'▲':'▼'}</span></div>
+      <div class="top" style="cursor:pointer;" onclick="toggleMyOrder('${bk.id}')"><div><h4 style="font-size:12px;font-weight:800;color:var(--strong);margin:0;">${esc(bk.bizName)}</h4><p style="font-size:11px;font-weight:700;color:var(--soft);margin:2px 0 0;">${esc(bk.svcName)}</p><span class="small-muted">${esc(whenText(bk))} · ${bookingMoney(bk)} ${st.cOpen[bk.id]?'▲':'▼'}</span></div>
         <div style="display:flex;align-items:center;gap:6px;">
           <span class="pill ${pillClass(bk.status)}">${esc(bk.status)}</span>
           <button onclick="event.stopPropagation();printInvoice('${bk.id}','booking')" style="padding:5px;border-radius:8px;background:var(--chip);color:var(--soft);" title="Print Invoice">${I.print}</button>
@@ -2765,12 +3008,15 @@ function renderOrders(){
       ${st.cOpen[bk.id]?`<div class="item-summary">
         <div class="li"><span>${I.calendar} Date</span><strong style="color:var(--text);">${esc(bk.date)}</strong></div>
         <div class="li"><span>${I.clock} Time</span><strong style="color:var(--text);text-align:right;">${esc(timeText(bk))}</strong></div>
+        ${bk.startAt?`<div class="li"><span>Duration</span><strong style="color:var(--text);">${esc(bk.duration)}</strong></div>`:''}
+        ${bk.dropAddress?`<div class="li"><span>${I.pin} Drop</span><strong style="color:var(--text);text-align:right;">${esc(bk.dropAddress)}</strong></div>`:''}
         ${bk.address?`<div class="li"><span>${I.pin} Address</span><strong style="color:var(--text);text-align:right;">${esc(bk.address)}</strong></div>`:''}
       </div>
       <div class="code-box"><div><span style="font-size:9px;font-weight:700;color:var(--blue);display:block;text-transform:uppercase;">Show to provider</span><code>${esc(bk.code)}</code></div></div>
       ${contactRow(getBiz(bk.bizId)?.contact,getBiz(bk.bizId))}
       ${timeButton(bk)}
-      ${['Requested','Scheduled'].includes(bk.status)?`<button class="btn-ghost" style="width:100%;" onclick="reschedule('${bk.id}')">🕒 Change date</button>`:''}`:''}
+      ${!bk.startAt&&['Requested','Scheduled'].includes(bk.status)?`<button class="btn-ghost" style="width:100%;" onclick="reschedule('${bk.id}')">🕒 Change date</button>`:''}`:''}
+      ${bk.startAt&&bk.status==='Scheduled'?'<p style="font-size:11px;font-weight:800;color:var(--accent);margin:8px 0 0;">✓ Booking confirmed: the owner accepted</p>':''}
       ${bk.newDate?`<p style="font-size:11px;font-weight:700;color:var(--amber);margin:8px 0 0;">Waiting for the provider to accept ${esc(bk.newDate)}</p>`:''}
       ${declinedLine(bk)}
       ${cancelButton('booking',bk)}
@@ -2930,7 +3176,7 @@ function renderOwnerProducts(ob,myBiz,s){
   if(!ob)return`<div class="section"><div class="empty-state">Register a business first.<br><button onclick="st.oTab='businesses';render()" style="color:var(--accent);font-weight:800;font-size:12px;margin-top:8px;">Go to Businesses</button></div></div>`;
   return`<div class="section">
     ${myBiz.length>1?`<div class="field"><select class="form-input" onchange="oSession().activeBizId=this.value;render()">${myBiz.map(b=>`<option value="${b.id}" ${b.id===s.activeBizId?'selected':''}>${esc(b.name)}</option>`).join('')}</select></div>`:''}
-    <div class="panel" style="margin-bottom:0;">
+    ${ob.type==='move'?ownerVehicles(ob):`<div class="panel" style="margin-bottom:0;">
       <div class="panel-title"><span>Catalog — ${ob?esc(ob.name):'—'}</span>
         <button ${!ob?'disabled style="opacity:.4;"':''} onclick="st.newItem={type:'${ob?.type==='products'?'product':'service'}',name:'',price:'',detail:'',emoji:'📦',photos:[],desc:'',editId:null};st.oShowAddItem=true;render()" style="font-size:11px;font-weight:700;color:var(--accent);display:flex;align-items:center;gap:3px;">${I.plus} Add</button>
       </div>
@@ -2952,7 +3198,7 @@ function renderOwnerProducts(ob,myBiz,s){
           </div>
         </div>`;
        }).join('')}
-    </div>
+    </div>`}
   </div>`;
 }
 
@@ -3005,8 +3251,8 @@ function renderVerifyBook(bk){
     <div style="font-size:11px;color:var(--soft);margin-bottom:8px;font-weight:600;">${I.person} ${esc(bk.customerName)} ${bk.customerPhone?`• ${esc(bk.customerPhone)}`:''}</div>
     <div style="font-size:11px;color:var(--soft);font-weight:600;">${I.calendar} ${esc(bk.date)} ${I.clock} ${esc(timeText(bk))}</div>
     ${bk.address?`<div style="font-size:11px;color:var(--soft);font-weight:600;margin-top:6px;">${I.pin} ${esc(bk.address)}</div>`:''}
-    <div style="display:flex;justify-content:space-between;border-top:1px solid var(--border);padding-top:8px;margin-top:8px;font-weight:800;color:var(--text);"><span>Service Fee</span><span>₹${bk.price}</span></div>
-    ${bk.status==='Cancelled'?`<div class="small-muted" style="margin-top:10px;">This booking was cancelled.</div>`:bk.status==='Requested'?`<button class="btn-green" style="width:100%;margin-top:10px;" onclick="arrivalForm('${bk.id}')">Accept Booking</button>`:bk.status!=='Completed'?`<button class="btn-green" style="width:100%;margin-top:10px;" onclick="updateBookStatus('${bk.id}','Completed',st.oVerifyResult.code)">Mark Completed</button>`:
+    <div style="display:flex;justify-content:space-between;border-top:1px solid var(--border);padding-top:8px;margin-top:8px;font-weight:800;color:var(--text);"><span>Service Fee</span><span>${bookingMoney(bk)}</span></div>
+    ${bk.status==='Cancelled'?`<div class="small-muted" style="margin-top:10px;">This booking was cancelled.</div>`:bk.status==='Requested'?`<button class="btn-green" style="width:100%;margin-top:10px;" onclick="${bk.startAt?`updateBookStatus('${bk.id}','Scheduled')`:`arrivalForm('${bk.id}')`}">Accept Booking</button>`:bk.status!=='Completed'?`<button class="btn-green" style="width:100%;margin-top:10px;" onclick="updateBookStatus('${bk.id}','Completed',st.oVerifyResult.code)">Mark Completed</button>`:
     `<div style="text-align:center;font-weight:800;color:var(--accent);background:var(--green-dim2);border-radius:8px;padding:8px;margin-top:10px;font-size:11px;">✓ Completed</div>`}
   </div>`;
 }
@@ -3018,7 +3264,7 @@ function renderOwnerOrders(ob,myBiz,s){
   const activeCount=activeOrderCount(s.user.email);
   // A seller with only one kind of business sees just that list, without the switch.
   const sells=myRes.length>0||myBiz.some(b=>b.type==='products');
-  const serves=myBook.length>0||myBiz.some(b=>b.type==='services');
+  const serves=myBook.length>0||myBiz.some(b=>b.type!=='products');
   const cur=sells&&serves?ordersTabFor(myRes,myBook):serves?'services':'products';
   return`<div class="section">
     <h2 style="font-size:18px;font-weight:900;color:var(--strong);margin:0 0 14px;">Orders${activeCount>0?` <span class="pill amber" style="font-size:10px;vertical-align:middle;">${activeCount} active</span>`:''}</h2>
@@ -3163,7 +3409,7 @@ function renderOwnerBookCard(bk){
           <span class="pill ${pillClass(bk.status)}">${esc(bk.status)}</span>
           <button onclick="event.stopPropagation();printInvoice('${bk.id}','booking')" style="padding:5px;border-radius:7px;background:var(--chip);color:var(--soft);" title="Print Invoice">${I.print}</button>
         </div>
-        <span style="font-size:13px;font-weight:900;color:var(--strong);">₹${bk.price}</span>
+        <span style="font-size:13px;font-weight:900;color:var(--strong);">${bookingMoney(bk)}</span>
         <span style="color:var(--muted2);">${isExpanded?I.chevronD:I.chevron}</span>
       </div>
     </div>
@@ -3177,7 +3423,9 @@ function renderOwnerBookCard(bk){
         <div class="order-detail-row"><span style="color:var(--muted);">${I.calendar} Date</span><strong style="color:var(--text);">${esc(bk.date)}</strong></div>
         <div class="order-detail-row"><span style="color:var(--muted);">${I.clock} Time</span><strong style="color:var(--text);text-align:right;">${esc(timeText(bk))}</strong></div>
         ${bk.address?`<div class="order-detail-row"><span style="color:var(--muted);">${I.pin} Address</span><strong style="color:var(--text);text-align:right;">${esc(bk.address)}</strong></div>`:''}
-        <div class="order-detail-row" style="font-weight:800;"><span style="color:var(--text);">Fee</span><span style="color:var(--strong);">₹${bk.price}</span></div>
+        ${bk.startAt?`<div class="order-detail-row"><span style="color:var(--muted);">Duration</span><strong style="color:var(--text);">${esc(bk.duration)}</strong></div>`:''}
+        ${bk.dropAddress?`<div class="order-detail-row"><span style="color:var(--muted);">${I.pin} Drop</span><strong style="color:var(--text);text-align:right;">${esc(bk.dropAddress)}</strong></div>`:''}
+        <div class="order-detail-row" style="font-weight:800;"><span style="color:var(--text);">Fee</span><span style="color:var(--strong);">${bookingMoney(bk)}</span></div>
         ${contactRow(bk.customerPhone)}
         ${declinedLine(bk)}
       </div>
@@ -3185,15 +3433,15 @@ function renderOwnerBookCard(bk){
       <button style="width:100%;margin-bottom:10px;font-size:11px;font-weight:700;color:var(--muted);" onclick="event.stopPropagation();sendReport('buyer','${bk.customerId}')">⚑ Report buyer</button>
       <div onclick="event.stopPropagation()">
         ${bk.status==='Requested'?`<div class="flex-gap">
-          <button class="btn-green grow" onclick="arrivalForm('${bk.id}')">Accept</button>
+          <button class="btn-green grow" onclick="${bk.startAt?`updateBookStatus('${bk.id}','Scheduled')`:`arrivalForm('${bk.id}')`}">Accept</button>
           <button class="btn-danger" onclick="declineForm('booking','${bk.id}')">Decline</button>
         </div>`:''}
-        ${bk.status==='Scheduled'?`<button class="btn-ghost" style="width:100%;margin-bottom:8px;" onclick="arrivalForm('${bk.id}')">🕒 Change arrival time</button>${renderBookGate(bk)}`:''}
+        ${bk.status==='Scheduled'?`${bk.startAt?'':`<button class="btn-ghost" style="width:100%;margin-bottom:8px;" onclick="arrivalForm('${bk.id}')">🕒 Change arrival time</button>`}${renderBookGate(bk)}`:''}
       </div>
     </div>`:
     `<div style="margin-top:10px;" onclick="event.stopPropagation()">
       ${bk.status==='Requested'?`<div class="flex-gap">
-        <button class="btn-green grow" style="padding:7px;font-size:10px;" onclick="arrivalForm('${bk.id}')">Accept</button>
+        <button class="btn-green grow" style="padding:7px;font-size:10px;" onclick="${bk.startAt?`updateBookStatus('${bk.id}','Scheduled')`:`arrivalForm('${bk.id}')`}">Accept</button>
         <button class="btn-danger" style="padding:7px;font-size:10px;" onclick="declineForm('booking','${bk.id}')">Decline</button>
       </div>`:''}
     </div>`}
@@ -3349,11 +3597,13 @@ function renderModals(){
   }
 
   if(st.showForm&&st.form)html+=formHtml();
+  if(st.cMove)html+=moveSheet();
+  if(st.veh)html+=vehicleSheet();
 
   /* ── ADD BUSINESS ── */
   if(st.oShowAddBiz){
     const nb=st.newBus;
-    const cats=nb.type==='products'?st.categories.products:st.categories.services;
+    const cats=nb.type==='products'?st.categories.products:nb.type==='move'?['Transport']:st.categories.services;
     html+=`<div class="overlay center" onclick="if(event.target===this){st.oShowAddBiz=false;render();}">
       <div class="modal-box">
         <div class="modal-head"><h3>Register Business</h3><button class="x-btn" onclick="st.oShowAddBiz=false;render()">${I.x}</button></div>
@@ -3364,11 +3614,12 @@ function renderModals(){
         <div class="field"><label class="flbl">Business Name *</label><input class="form-input" data-f="nb-name" placeholder="e.g. Patia Furniture World" value="${esc(nb.name)}" oninput="st.newBus.name=this.value"></div>
         <div class="field"><label class="flbl">Description</label><input class="form-input" data-f="nb-desc" placeholder="Short tagline" value="${esc(nb.desc)}" oninput="st.newBus.desc=this.value"></div>
         <div class="grid2" style="margin-bottom:12px;">
-          <div><label class="flbl">Type</label><select class="form-input" onchange="st.newBus.type=this.value;st.newBus.category=st.categories[this.value][0];st.newBus.newCategory='';render()">
+          <div><label class="flbl">Type</label><select class="form-input" data-f="nb-type" onchange="st.newBus.type=this.value;st.newBus.category=this.value==='move'?'Transport':st.categories[this.value][0];st.newBus.newCategory='';render()">
             <option value="products" ${nb.type==='products'?'selected':''}>Products</option>
             <option value="services" ${nb.type==='services'?'selected':''}>Services</option>
+            <option value="move" ${nb.type==='move'?'selected':''}>MOVE (vehicle hire)</option>
           </select></div>
-          <div><label class="flbl">Category</label><select class="form-input" onchange="st.newBus.category=this.value;render()">
+          <div class="${nb.type==='move'?'hide':''}"><label class="flbl">Category</label><select class="form-input" onchange="st.newBus.category=this.value;render()">
             ${cats.map(c=>`<option value="${esc(c)}" ${nb.category===c?'selected':''}>${esc(c)}</option>`).join('')}
             <option value="__new__" ${nb.category==='__new__'?'selected':''}>＋ Add new…</option>
           </select></div>
@@ -3381,6 +3632,7 @@ function renderModals(){
         </div>
         <div class="field"><label class="flbl">Full Address *</label><input class="form-input" data-f="nb-addr" placeholder="House, street, landmark, PIN" value="${esc(nb.address)}" oninput="st.newBus.address=this.value"></div>
         ${locationSetter('newBus')}
+        ${nb.type==='move'?areaPicker('newBus'):''}
         <div class="grid2" style="margin-bottom:12px;">
           <div><label class="flbl">Phone *</label><input class="form-input" data-f="nb-phone" placeholder="+91..." value="${esc(nb.phone)}" oninput="st.newBus.phone=this.value"></div>
           <div><label class="flbl">Hours</label><input class="form-input" data-f="nb-hours" value="${esc(nb.hours)}" oninput="st.newBus.hours=this.value"></div>
@@ -3402,7 +3654,7 @@ function renderModals(){
   /* ── EDIT BUSINESS ── */
   if(st.oShowEditBiz){
     const eb=st.editBus;
-    const cats=eb.type==='products'?st.categories.products:st.categories.services;
+    const cats=eb.type==='products'?st.categories.products:eb.type==='move'?['Transport']:st.categories.services;
     html+=`<div class="overlay center" onclick="if(event.target===this){st.oShowEditBiz=false;render();}">
       <div class="modal-box">
         <div class="modal-head"><h3>Edit Business</h3><button class="x-btn" onclick="st.oShowEditBiz=false;render()">${I.x}</button></div>
@@ -3412,7 +3664,7 @@ function renderModals(){
         </div>
         <div class="field"><label class="flbl">Name *</label><input class="form-input" data-f="eb-name" value="${esc(eb.name)}" oninput="st.editBus.name=this.value"></div>
         <div class="field"><label class="flbl">Description</label><input class="form-input" data-f="eb-desc" value="${esc(eb.desc)}" oninput="st.editBus.desc=this.value"></div>
-        <div class="grid2" style="margin-bottom:12px;">
+        <div class="grid2 ${eb.type==='move'?'hide':''}" style="margin-bottom:12px;">
           <div><label class="flbl">Type</label><select class="form-input" onchange="st.editBus.type=this.value;st.editBus.category=st.categories[this.value][0];st.editBus.newCategory='';render()">
             <option value="products" ${eb.type==='products'?'selected':''}>Products</option>
             <option value="services" ${eb.type==='services'?'selected':''}>Services</option>
@@ -3430,6 +3682,7 @@ function renderModals(){
         </div>
         <div class="field"><label class="flbl">Full Address</label><input class="form-input" data-f="eb-addr" value="${esc(eb.address)}" oninput="st.editBus.address=this.value"></div>
         ${locationSetter('editBus')}
+        ${eb.type==='move'?areaPicker('editBus'):''}
         <div class="grid2" style="margin-bottom:12px;">
           <div><label class="flbl">Phone</label><input class="form-input" data-f="eb-phone" value="${esc(eb.phone)}" oninput="st.editBus.phone=this.value"></div>
           <div><label class="flbl">Hours</label><input class="form-input" data-f="eb-hours" value="${esc(eb.hours)}" oninput="st.editBus.hours=this.value"></div>
